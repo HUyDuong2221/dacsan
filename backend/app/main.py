@@ -1,4 +1,6 @@
+import logging
 import os
+import threading
 import time
 from contextlib import asynccontextmanager
 
@@ -7,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select, text
 from sqlalchemy.exc import OperationalError
 
+from .services import restore
 from .services.audit import AuditMiddleware
 from .config import settings
 from .db import SessionLocal, engine
@@ -76,16 +79,29 @@ def init_db() -> None:
         db.commit()
 
 
+def watch_restore(stop: threading.Event) -> None:
+    """Theo dõi kết quả khôi phục dữ liệu do container backup ghi (xem services/restore.py)."""
+    while not stop.wait(3):
+        try:
+            restore.tick(init_db)
+        except Exception:  # noqa: BLE001 - luồng theo dõi không được chết
+            logging.getLogger(__name__).exception("Lỗi khi xử lý kết quả khôi phục")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     os.makedirs(settings.media_dir, exist_ok=True)
     os.makedirs(settings.private_dir, exist_ok=True)
     init_db()
+    stop = threading.Event()
+    threading.Thread(target=watch_restore, args=(stop,), daemon=True).start()
     yield
+    stop.set()
 
 
 app = FastAPI(title="Đặc san KH&PT Đà Nẵng API", version="1.0.0", lifespan=lifespan)
 app.add_middleware(AuditMiddleware)
+app.add_middleware(restore.MaintenanceMiddleware)
 app.include_router(public.router, prefix="/api/v1/public")
 app.include_router(admin.router, prefix="/api/v1/admin")
 app.include_router(media.router, prefix="/api/v1/admin")
@@ -102,6 +118,7 @@ app.include_router(stats.admin_router, prefix="/api/v1/admin")
 app.include_router(mail.admin_router, prefix="/api/v1/admin")
 app.include_router(mail.public_router, prefix="/api/v1/public")
 app.include_router(backups.router, prefix="/api/v1/admin")
+app.include_router(backups.public_router, prefix="/api/v1/public")
 app.include_router(pdf_articles.router, prefix="/api/v1/admin")
 os.makedirs(settings.media_dir, exist_ok=True)
 app.mount("/media", StaticFiles(directory=settings.media_dir), name="media")

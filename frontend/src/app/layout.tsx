@@ -4,7 +4,9 @@ import './theme-gradient.css';
 import SiteNav from '@/components/site/SiteNav';
 import Footer from '@/components/site/Footer';
 import ChatWidget from '@/components/site/ChatWidget';
+import Maintenance from '@/components/site/Maintenance';
 import { get } from '@/lib/api';
+import type { MaintenanceState } from '@/lib/maintenance';
 import { latestIssueLabel, viDate } from '@/lib/siteHeader';
 
 export const metadata: Metadata = {
@@ -17,10 +19,11 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, them
 export const dynamic = 'force-dynamic';
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [site, all, pages] = await Promise.all([
+  const [site, all, pages, maintenance] = await Promise.all([
     get('/site').catch(() => ({} as Record<string, string>)),
     get('/issues').catch(() => ({ issues: [] as any[] })),
     get('/pages').catch(() => [] as { slug: string; title: string }[]),
+    get<MaintenanceState>('/maintenance').catch(() => null),
   ]);
   const latestLabel = latestIssueLabel(all.issues?.[0]);
   return (
@@ -54,6 +57,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <Footer site={site} pages={pages} />
         </div>
         <ChatWidget />
+        <Maintenance initial={maintenance} />
       </body>
     </html>
   );

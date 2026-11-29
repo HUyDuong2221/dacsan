@@ -10,6 +10,7 @@ import {
 } from 'ckeditor5';
 import viTranslations from 'ckeditor5/translations/vi.js';
 import 'ckeditor5/ckeditor5.css';
+import { BODY_IMAGE_HINT } from './imageHints';
 
 // CKEditor 5 (bản miễn phí, giấy phép GPL). Nạp động ở phía trình duyệt, xem ResourceManager.
 // Dữ liệu là HTML (editor.getData()). Ảnh tải lên kho chung /media qua API admin /upload.
@@ -137,6 +138,7 @@ export default function RichText({ value, onChange, token }: { value: string; on
         <input ref={fileRef} type="file" hidden accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={(e) => e.target.files?.[0] && importWord(e.target.files[0])} />
         {note && <span className={note.ok ? 'rte-ok' : 'rte-err'} role="status">{note.text}</span>}
       </div>
+      <p className="muted" style={{ margin: '0 0 8px', fontWeight: 400, lineHeight: 1.5 }}>{BODY_IMAGE_HINT}</p>
       <CKEditor editor={ClassicEditor} data={value} config={config as any} onReady={(editor) => { editorRef.current = editor; }} onChange={(_, editor) => onChange(editor.getData())} />
     </div>
   );

@@ -74,6 +74,11 @@ export default function BannerSlider({ items, layout, label }: { items: BannerIt
           {items.map((b, i) => (
             <div key={b.id} className="bnr-slide" {...(n > 1 ? { role: 'group', 'aria-roledescription': 'slide', 'aria-label': `${i + 1} / ${n}` } : {})}
               aria-hidden={i !== idx}>
+              {/* "Hiện đủ ảnh": phần khung còn trống phủ bằng chính ảnh đó làm mờ, như khối Tiêu điểm */}
+              {layout.fit === 'contain' && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={b.image_url} alt="" aria-hidden="true" className="bnr-blur" loading={i === 0 ? 'eager' : 'lazy'} draggable={false} />
+              )}
               {img(b, i)}
             </div>
           ))}

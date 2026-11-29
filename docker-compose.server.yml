@@ -50,12 +50,12 @@ services:
     volumes:
       - media:/data/media
       - private:/data/private   # bản thảo gửi về, không công khai
-      - backups:/backups        # đọc danh sách / tải bản sao lưu; ghi .request để sao lưu ngay
+      - backups:/backups        # đọc danh sách / tải bản sao lưu; ghi .request (sao lưu ngay), .restore (khôi phục)
     # Swagger (/docs) chỉ mở trên localhost của server; xem từ máy mình bằng: ssh -L 8000:127.0.0.1:8000 <server>
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
 
-  # Sao lưu hằng ngày: DB + media + private -> volume backups (xem backup/backup.sh, docs/SAO-LUU.md).
+  # Sao lưu hằng tuần: DB + media + private -> volume backups (xem backup/backup.sh, docs/SAO-LUU.md).
   # Volume backups nằm CÙNG máy: hãy định kỳ tải bản sao lưu về nơi khác (admin > Hệ thống > Sao lưu).
   backup:
     build: ./backup
@@ -69,12 +69,13 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-dacsan}
       PGHOST: db
       TZ: ${TZ:-Asia/Ho_Chi_Minh}
-      BACKUP_AT: ${BACKUP_AT:-02:00}     # giờ chạy hằng ngày (theo TZ)
-      BACKUP_KEEP: ${BACKUP_KEEP:-14}    # số bản giữ lại
+      BACKUP_DAY: ${BACKUP_DAY:-7}       # ngày chạy trong tuần: 1 = thứ Hai … 7 = Chủ nhật
+      BACKUP_AT: ${BACKUP_AT:-02:00}     # giờ chạy (theo TZ)
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-60}   # xóa bản sao lưu cũ hơn số ngày này
     volumes:
       - backups:/backups
-      - media:/data/media:ro
-      - private:/data/private:ro
+      - media:/data/media       # ghi được: khôi phục từ trang quản trị chép tệp vào đây
+      - private:/data/private
 
   # Quét mã độc tệp tải lên (clamd). Cần ~1–1,5GB RAM; lần đầu tải bộ nhận diện mất vài phút.
   clamav:

@@ -36,14 +36,14 @@ export default function HomeV7(p: HomeProps) {
   const { latest, slides } = p;
   const [hero, setHero] = useState(0);
   const [paused, setPaused] = useState(false);
-  // Ảnh dọc (bìa số, poster) hiện trọn trên nền mờ của chính nó; ảnh ngang phủ kín khung.
-  const [tall, setTall] = useState<Record<string, boolean>>({});
+  // Ảnh ngang được co giãn cho kín khung; ảnh dọc và vuông (bìa số, poster) hiện trọn trên nền mờ của chính nó.
+  const [wide, setWide] = useState<Record<string, boolean>>({});
   const stage = useRef<HTMLDivElement>(null);
   const measure = (img: HTMLImageElement) => {
     const key = img.dataset.key;
     if (!key || !img.naturalWidth) return;
-    const t = img.naturalHeight > img.naturalWidth;
-    setTall((m) => (m[key] === t ? m : { ...m, [key]: t }));
+    const w = img.naturalWidth > img.naturalHeight;
+    setWide((m) => (m[key] === w ? m : { ...m, [key]: w }));
   };
   // Ảnh tải xong trước khi React gắn sự kiện thì onLoad không chạy, nên đo lại một lượt ở đây.
   useEffect(() => { stage.current?.querySelectorAll<HTMLImageElement>('img[data-key]').forEach(measure); }, [slides]);
@@ -124,11 +124,12 @@ export default function HomeV7(p: HomeProps) {
               <div className="v7-stage" ref={stage}>
                 <div className="v7-track" style={{ transform: `translateX(${-100 * hero}%)` }}>
                   {slides.map((s, i) => (
-                    <Link key={s.key} href={s.href} className={'v7-slide' + (s.img ? ' has-img' : '') + (tall[s.key] ? ' tall' : '')} aria-hidden={i !== hero} tabIndex={i === hero ? 0 : -1}>
+                    <Link key={s.key} href={s.href} className={'v7-slide' + (s.img ? ' has-img' : '') + (wide[s.key] ? ' wide' : '')} aria-hidden={i !== hero} tabIndex={i === hero ? 0 : -1}>
                       {s.img ? (
+                        // không cắt ảnh; phần khung còn trống (ảnh dọc) phủ bằng chính ảnh đó làm mờ
                         // eslint-disable-next-line @next/next/no-img-element
                         <>
-                          {tall[s.key] && <img src={s.img} alt="" aria-hidden="true" className="v7-blur" />}
+                          <img src={s.img} alt="" aria-hidden="true" className="v7-blur" />
                           <img src={s.img} alt={s.title} data-key={s.key} onLoad={(e) => measure(e.currentTarget)} />
                         </>
                       ) : (
@@ -219,6 +220,21 @@ export default function HomeV7(p: HomeProps) {
                     <Link href={`/issues/${latest.slug}`} className="p">Mục lục đầy đủ</Link>
                     {latest.pdf && <Link href={`/issues/${latest.slug}/pdf`} className="g">Đọc bản PDF</Link>}
                   </div>
+                  {/* Máy tính: lấp phần cột còn trống cạnh Tiêu điểm; chỉ hiện những bài vừa trọn chiều cao (xem v7.css) */}
+                  {p.toc.length > 0 && (
+                    <div className="v7-intoc">
+                      <h3>TRONG SỐ NÀY</h3>
+                      <div className="v7-intoc-box">
+                        <ol>
+                          {p.toc.map((t) => (
+                            <li key={t.slug}>
+                              <Link href={`/articles/${t.slug}`}><span data-hl>{t.title}</span>{t.page && <i>{t.page}</i>}</Link>
+                            </li>
+                          ))}
+                        </ol>
+                      </div>
+                    </div>
+                  )}
                 </>
               ) : (
                 <p style={{ color: '#5B6478' }}>Chưa có số nào được phát hành.</p>

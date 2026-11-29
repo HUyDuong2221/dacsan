@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { adm } from './ResourceManager';
+import { SPOTLIGHT_IMAGE_HINT } from './imageHints';
 
 type Kind = 'issue' | 'activity' | 'page' | 'post';
 type Src = { id: number; title: string; img: string | null; live: boolean };
@@ -162,14 +163,18 @@ export default function SpotlightAdmin({ token, onAuthError }: { token: string; 
           <label className="full">
             <span>Ảnh</span>
             <div className="rm-img">
-              <div className="row" style={{ flexWrap: 'nowrap' }}>
-                <input className="input" value={edit.image_url} onChange={(e) => setEdit({ ...edit, image_url: e.target.value })} placeholder="/media/… hoặc dán liên kết ảnh" />
-                <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Tải ảnh: Ảnh" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
-              </div>
+              <input key={edit.id ?? 'new'} type="file" accept="image/jpeg,image/png,image/webp" aria-label="Tải ảnh: Ảnh" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {(edit.image_url || chosen?.img) ? <img src={edit.image_url || chosen?.img || ''} alt="Xem trước ảnh" /> : <span className="muted">Chưa chọn ảnh</span>}
+              {edit.image_url && (
+                <button type="button" className="btn ghost sm" onClick={(e) => {
+                  const input = e.currentTarget.closest('.rm-img')?.querySelector<HTMLInputElement>('input[type=file]');
+                  if (input) input.value = '';
+                  setEdit({ ...edit, image_url: '' });
+                }}>Gỡ ảnh</button>
+              )}
             </div>
-            <small className="muted">Để trống thì lấy bìa số đặc san hoặc ảnh đầu tiên trong nội dung.</small>
+            <small className="muted">{SPOTLIGHT_IMAGE_HINT}</small>
           </label>
           <label>
             <span>Hiển thị</span>

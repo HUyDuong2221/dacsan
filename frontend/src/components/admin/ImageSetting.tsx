@@ -96,10 +96,7 @@ export default function ImageSetting({ token, onAuthError, settingKey: KEY, labe
   return (
     <div className="form" style={{ gridTemplateColumns: '1fr' }}>
       <label>{label}
-        <div className="row" style={{ flexWrap: 'nowrap' }}>
-          <input className="input" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="/media/… hoặc dán liên kết ảnh" />
-          <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
-        </div>
+        <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
         <small className="muted">{hint}</small>
       </label>
       <div>

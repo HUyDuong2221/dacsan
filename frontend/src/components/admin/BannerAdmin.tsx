@@ -1,13 +1,13 @@
 'use client';
 import { useEffect, useState } from 'react';
 import ResourceManager, { adm, ResourceDef } from './ResourceManager';
+import { bannerImageHint } from './imageHints';
 import { BANNER_POSITIONS, BannerLayout, BannerPosition, DEFAULT_LAYOUT, LAYOUT_KEY, LIMITS, normLayout, parseLayouts } from '@/lib/banners';
 
 const BANNER_RES: ResourceDef = {
   key: 'banners', title: 'Banner', addLabel: 'Thêm banner', editLabel: 'Sửa banner', hideId: true,
   fields: [
-    { key: 'image_url', label: 'Ảnh', type: 'image', uploadKind: 'banner', required: true, list: true, full: true,
-      hint: 'Ảnh ngang khổ rộng, JPG/WebP. Nên cùng tỉ lệ với khung của vị trí (ví dụ khung 1200×320 → ảnh 2400×640) để không bị cắt.' },
+    { key: 'image_url', label: 'Ảnh', type: 'image', uploadKind: 'banner', required: true, list: true, full: true }, // gợi ý kích thước: xem res bên dưới
     { key: 'position', label: 'Vị trí', type: 'select', required: true, list: true, options: BANNER_POSITIONS.map((p) => ({ ...p })),
       hint: 'Các banner cùng vị trí tự chạy thành slider.' },
     { key: 'sort_order', label: 'Thứ tự', type: 'number', list: true, hint: 'Thứ tự trong slider của vị trí đó: nhỏ hiện trước.' },
@@ -50,6 +50,14 @@ export default function BannerAdmin({ token, onAuthError }: { token: string; onA
   }
   useEffect(() => { load(); loadCounts(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Gợi ý kích thước ảnh đổi theo vị trí đang chọn trong form và cấu hình khung của vị trí đó
+  const res: ResourceDef = {
+    ...BANNER_RES,
+    fields: BANNER_RES.fields.map((f) => (f.key !== 'image_url' ? f : {
+      ...f, hint: (edit: any) => bannerImageHint(normLayout(lay[edit.position as BannerPosition])),
+    })),
+  };
+
   const set = (pos: BannerPosition, patch: Partial<BannerLayout>) => setLay({ ...lay, [pos]: { ...lay[pos], ...patch } });
 
   async function save() {
@@ -81,7 +89,7 @@ export default function BannerAdmin({ token, onAuthError }: { token: string; onA
           Bỏ đánh dấu <b>Hiển thị</b> để tạm ẩn cả vị trí (mọi banner ở đó không hiện, nhưng vẫn giữ nguyên trong danh sách).
           Chiều cao tính bằng px ({LIMITS.h[0]}–{LIMITS.h[1]} trên máy tính, {LIMITS.hm[0]}–{LIMITS.hm[1]} trên điện thoại).
           <b> Theo khung nội dung</b>: rộng bằng phần nội dung, bo góc. <b>Tràn màn hình</b>: rộng hết cửa sổ.
-          <b> Cắt cho vừa khung</b>: ảnh phủ kín khung, có thể bị cắt mép. <b>Hiện đủ ảnh</b>: không cắt, có thể có viền trống.
+          <b> Cắt cho vừa khung</b>: ảnh phủ kín khung, có thể bị cắt mép. <b>Hiện đủ ảnh</b>: không cắt, phần trống phủ bằng ảnh làm mờ.
         </p>
         <div className="tbl bl-tbl">
           <table className="t">
@@ -130,7 +138,7 @@ export default function BannerAdmin({ token, onAuthError }: { token: string; onA
       </div>
 
       <h3 className="serif" style={{ color: 'var(--c-navy)', fontSize: 22, margin: '8px 0 14px' }}>Danh sách banner</h3>
-      <ResourceManager res={BANNER_RES} token={token} onAuthError={onAuthError} defaults={{ position: 'top' }} onChanged={loadCounts} />
+      <ResourceManager res={res} token={token} onAuthError={onAuthError} defaults={{ position: 'top' }} onChanged={loadCounts} />
     </div>
   );
 }

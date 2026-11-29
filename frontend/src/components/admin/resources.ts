@@ -1,6 +1,7 @@
 // Cấu hình trang quản trị: nhóm menu, mục con, biểu tượng, vai trò được thấy từng mục, và định nghĩa các mục
 // dùng ResourceManager (trường, nhãn, gợi ý). Thêm mục mới: khai báo ở RESOURCES + TAB_ROLES + GROUPS (+ ICONS).
 import type { ResourceDef } from './ResourceManager';
+import { ISSUE_COVER_HINT, POST_COVER_HINT, SPOTLIGHT_IMAGE_HINT } from './imageHints';
 
 export const GROUPS: { title: string; keys: string[] }[] = [
   { title: 'Nội dung', keys: ['issues', 'posts', 'submissions', 'fields'] },
@@ -50,7 +51,7 @@ export const RESOURCES: ResourceDef[] = [
       { key: 'title', label: 'Tên số đặc san', list: true, full: true, hint: 'Hiển thị làm tiêu đề ở khối Tiêu điểm trang chủ. Để trống thì dùng Chủ đề.' },
       { key: 'theme', label: 'Chủ đề (chuyên mục)', listLabel: 'Chuyên mục', required: true, list: true, full: true, optionsFrom: { resource: 'fields', labelKey: 'name', valueKey: 'name' } },
       { key: 'summary', label: 'Giới thiệu', type: 'textarea', def: 'Toàn văn đọc trực tiếp trên web, không cần tải PDF. Mục lục giữ đúng thứ tự chuyên mục của bản in, kèm số trang để đối chiếu.' },
-      { key: 'cover_url', label: 'Ảnh bìa', type: 'file' },
+      { key: 'cover_url', label: 'Ảnh bìa', type: 'file', hint: ISSUE_COVER_HINT },
       { key: 'pdf_url', label: 'Tệp PDF', type: 'file' },
       { key: 'page_count', label: 'Số trang', type: 'number', hint: 'Để trống thì tự đếm từ tệp PDF khi lưu.' },
       { key: 'published', label: 'Công bố trên website', listLabel: 'Công bố', type: 'bool', list: true,
@@ -66,7 +67,7 @@ export const RESOURCES: ResourceDef[] = [
     { key: 'post_id', label: 'Bài viết', list: true, optionsFrom: { resource: 'posts', labelKey: 'title' } },
     { key: 'title', label: 'Tiêu đề hiển thị', full: true, hint: 'Để trống thì lấy tiêu đề của nội dung gốc.' },
     { key: 'excerpt', label: 'Mô tả ngắn', type: 'textarea', full: true, hint: 'Để trống thì lấy đoạn đầu của nội dung gốc.' },
-    { key: 'image_url', label: 'Ảnh', type: 'image', full: true, hint: 'Để trống thì lấy bìa số đặc san hoặc ảnh đầu tiên trong nội dung.' },
+    { key: 'image_url', label: 'Ảnh', type: 'image', full: true, hint: SPOTLIGHT_IMAGE_HINT },
     { key: 'sort_order', label: 'Thứ tự', type: 'number', list: true, def: 0, hint: 'Số nhỏ hiện trước. Trang chủ hiện tối đa 10 mục đầu.' },
     { key: 'published', label: 'Hiển thị', type: 'bool', list: true, def: true }] },
   { key: 'pages', title: 'Trang nội dung', addLabel: 'Thêm trang', editLabel: 'Sửa trang', hideId: true, fields: [
@@ -110,7 +111,7 @@ export const RESOURCES: ResourceDef[] = [
       { key: 'author', label: 'Tác giả', list: true },
       { key: 'published_at', label: 'Ngày đăng', type: 'date', list: true, hint: 'Để trống thì lấy ngày hôm nay.' },
       { key: 'published', label: 'Công bố trên website', listLabel: 'Công bố', type: 'bool', list: true, hint: 'Chưa đánh dấu thì bài chưa hiện ra ngoài. Bài đã công bố có ở trang /bai-viet.' },
-      { key: 'cover_url', label: 'Ảnh bìa', type: 'image', full: true, hint: 'Hiện ở danh sách bài viết và khối Tiêu điểm, không hiện trong trang bài. Để trống thì lấy ảnh đầu tiên trong bài.' },
+      { key: 'cover_url', label: 'Ảnh bìa', type: 'image', full: true, hint: POST_COVER_HINT },
       { key: 'body', label: 'Toàn văn', type: 'richtext', hint: 'Soạn như trong mục Hoạt động; có nút “Nhập từ Word”. Muốn lấy bài từ tệp PDF, dùng khung “Tạo nội dung từ PDF” ở đầu form.' },
     ],
   },

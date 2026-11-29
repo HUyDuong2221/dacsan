@@ -36,6 +36,8 @@ ACTION_LABELS = {
     "forgot_password": "Yêu cầu đặt lại mật khẩu", "reset_password": "Đặt lại mật khẩu", "register": "Tự đăng ký tài khoản",
     "resend": "Gửi lại thư", "reset-link": "Gửi liên kết đặt lại mật khẩu", "test": "Gửi thư thử",
     "run": "Sao lưu ngay", "download": "Tải bản sao lưu", "download-link": "Tạo liên kết tải bản sao lưu", "malware": "Chặn tệp có mã độc",
+    "restore": "Yêu cầu khôi phục dữ liệu", "restore_denied": "Khôi phục bị từ chối (sai mật khẩu)",
+    "restore_done": "Khôi phục dữ liệu xong", "restore_failed": "Khôi phục dữ liệu thất bại",
 }
 
 
@@ -104,6 +106,17 @@ def record(request: Request, action: str, entity: str, summary: str, status: int
             "user_id": user_id or _user_id_from(request), "user_email": "", "action": action[:40], "entity": entity[:60],
             "entity_id": None, "summary": summary[:500], "method": request.method, "path": request.url.path[:300],
             "status_code": status, "ip": client_ip(request)[:64],
+        })
+    except Exception:  # noqa: BLE001
+        log.exception("Không ghi được nhật ký hoạt động")
+
+
+def system_record(action: str, entity: str, summary: str, user_email: str = "", status: int = 200) -> None:
+    """Ghi nhật ký cho việc chạy nền, không gắn với request nào (ví dụ khôi phục dữ liệu xong)."""
+    try:
+        _write({
+            "user_id": None, "user_email": user_email[:255], "action": action[:40], "entity": entity[:60],
+            "entity_id": None, "summary": summary[:500], "method": "", "path": "", "status_code": status, "ip": "",
         })
     except Exception:  # noqa: BLE001
         log.exception("Không ghi được nhật ký hoạt động")

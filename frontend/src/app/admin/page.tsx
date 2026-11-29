@@ -5,6 +5,7 @@ import { ADMIN, EDIT, GROUPS, ICONS, RESOURCES, ROLE_LABELS, SUB_KEYS, SUBMENUS,
 import IssueToc from '@/components/admin/IssueToc';
 import SubmissionsManager from '@/components/admin/SubmissionsManager';
 import ImageSetting from '@/components/admin/ImageSetting';
+import { LOGO_HINT } from '@/components/admin/imageHints';
 import AuditLogView from '@/components/admin/AuditLogView';
 import NavMenuEditor from '@/components/admin/NavMenuEditor';
 import HomeLayoutEditor from '@/components/admin/HomeLayoutEditor';
@@ -201,7 +202,7 @@ export default function Admin() {
             ) : cur.key === 'logo' ? (
               <ImageSetting token={token} onAuthError={logout} settingKey="logo_url" kind="logo"
                 label="Logo đặc san"
-                hint="Nên dùng ảnh PNG/WebP nền trong suốt, dạng ngang (ví dụ 1300×600px). Logo hiện ở đầu trang chủ và các trang. Để trống để dùng logo mặc định."
+                hint={LOGO_HINT}
                 doneText="Đã lưu. Logo mới sẽ hiện trên website." resetLabel="Dùng logo mặc định" />
             ) : cur.key === 'banner' ? (
               <BannerAdmin token={token} onAuthError={logout} />

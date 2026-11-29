@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from .config import settings
 from .db import get_db
 from .models import User
+from .services import restore
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -40,8 +41,9 @@ def verify_password(p: str, h: str) -> bool:
 
 
 def make_token(user: User) -> str:
-    exp = datetime.now(timezone.utc) + timedelta(hours=settings.jwt_hours)
-    return jwt.encode({"sub": str(user.id), "exp": exp}, settings.jwt_secret, "HS256")
+    now = datetime.now(timezone.utc)
+    exp = now + timedelta(hours=settings.jwt_hours)
+    return jwt.encode({"sub": str(user.id), "iat": now, "exp": exp}, settings.jwt_secret, "HS256")
 
 
 PREVIEW_HOURS = 2
@@ -100,6 +102,8 @@ def current_user(
         raise HTTPException(401, "Phiên đăng nhập không hợp lệ")
     if data.get("purpose") or not str(data.get("sub", "")).isdigit():  # token xem trước... không phải phiên đăng nhập
         raise HTTPException(401, "Phiên đăng nhập không hợp lệ")
+    if int(data.get("iat") or 0) < restore.revoked_before():  # id người dùng có thể đã đổi sau khi khôi phục
+        raise HTTPException(401, "Dữ liệu vừa được khôi phục, vui lòng đăng nhập lại")
     user = db.get(User, int(data["sub"]))
     if not user or not user.is_active:
         raise HTTPException(401, "Tài khoản không tồn tại hoặc đã bị khóa")
@@ -143,6 +147,7 @@ track_limiter = Limiter(20, 900, "Tra cứu quá nhiều lần, vui lòng thử 
 forgot_limiter = Limiter(5, 3600, "Bạn đã yêu cầu đặt lại mật khẩu nhiều lần, vui lòng thử lại sau")
 register_limiter = Limiter(5, 3600, "Bạn đã đăng ký nhiều lần, vui lòng thử lại sau")
 subscribe_limiter = Limiter(10, 3600, "Bạn đã đăng ký nhận tin nhiều lần, vui lòng thử lại sau")
+restore_limiter = Limiter(5, 900, "Nhập sai mật khẩu quá nhiều lần, thử lại sau 15 phút")  # xác nhận khôi phục dữ liệu
 
 
 def _internal(host: str) -> bool:
@@ -186,5 +191,6 @@ def record_fail(ip: str, email: str = "") -> None:
 
 
 def reset_fails() -> None:
-    for lim in (login_limiter, account_limiter, submit_limiter, track_limiter, forgot_limiter, register_limiter, subscribe_limiter):
+    for lim in (login_limiter, account_limiter, submit_limiter, track_limiter, forgot_limiter, register_limiter, subscribe_limiter,
+                restore_limiter):
         lim.reset()

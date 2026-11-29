@@ -15,7 +15,7 @@ export type FieldDef = {
   listLabel?: string; // tiêu đề cột ngắn gọn trong bảng (mặc định = label)
   full?: boolean;
   required?: boolean;
-  hint?: string;
+  hint?: string | ((edit: any) => string); // dạng hàm: gợi ý đổi theo giá trị đang nhập trong form
   def?: any; // giá trị mặc định khi thêm mới
   listOnly?: boolean; // chỉ hiện ở bảng, không có trong form (giá trị do máy chủ tính)
   confirmTrue?: (row: any) => string | null; // type 'bool': hỏi xác nhận khi chuyển sang đánh dấu (null = không hỏi)
@@ -178,25 +178,38 @@ export default function ResourceManager({ res, token, onAuthError, rowExtra, for
                 <SelectInput required={f.required} value={edit[f.key]} options={f.options || opts[f.key]} onChange={(v) => setEdit({ ...edit, [f.key]: v })} />
               ) : f.type === 'image' ? (
                 <div className="rm-img">
-                  <div className="row" style={{ flexWrap: 'nowrap' }}>
-                    <input className="input" required={f.required} value={edit[f.key] ?? ''} onChange={(e) => setEdit({ ...edit, [f.key]: e.target.value })} placeholder="/media/… hoặc dán liên kết ảnh" />
-                    <input type="file" accept="image/jpeg,image/png,image/webp" aria-label={`Tải ảnh: ${f.label}`}
-                      onChange={(e) => e.target.files?.[0] && upload(f.key, e.target.files[0], f.uploadKind)} />
-                  </div>
+                  <input key={edit.id ?? 'new'} type="file" accept="image/jpeg,image/png,image/webp" aria-label={`Tải ảnh: ${f.label}`} required={f.required && !edit[f.key]}
+                    onChange={(e) => e.target.files?.[0] && upload(f.key, e.target.files[0], f.uploadKind)} />
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {edit[f.key] ? <img src={edit[f.key]} alt="Xem trước ảnh" /> : <span className="muted">Chưa chọn ảnh</span>}
+                  {edit[f.key] && !f.required && (
+                    <button type="button" className="btn ghost sm" onClick={(e) => {
+                      const input = e.currentTarget.closest('.rm-img')?.querySelector<HTMLInputElement>('input[type=file]');
+                      if (input) input.value = '';
+                      setEdit({ ...edit, [f.key]: '' });
+                    }}>Gỡ ảnh</button>
+                  )}
                 </div>
               ) : f.type === 'file' ? (
-                <div className="row" style={{ flexWrap: 'nowrap' }}>
-                  <input className="input" value={edit[f.key] ?? ''} onChange={(e) => setEdit({ ...edit, [f.key]: e.target.value })} placeholder="/media/… hoặc dán liên kết" />
-                  <input type="file" onChange={(e) => e.target.files?.[0] && upload(f.key, e.target.files[0])} />
+                <div className="rm-file">
+                  <input key={edit.id ?? 'new'} type="file" aria-label={`Tải tệp: ${f.label}`} onChange={(e) => e.target.files?.[0] && upload(f.key, e.target.files[0])} />
+                  {edit[f.key] && (
+                    <div className="rm-file-cur">
+                      <span>Đang dùng: <a href={edit[f.key]} target="_blank" rel="noopener noreferrer">{String(edit[f.key]).split('/').pop()}</a></span>
+                      <button type="button" className="btn ghost sm" onClick={(e) => {
+                        const input = e.currentTarget.closest('.rm-file')?.querySelector<HTMLInputElement>('input[type=file]');
+                        if (input) input.value = '';
+                        setEdit({ ...edit, [f.key]: '' });
+                      }}>Gỡ tệp</button>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <input className="input" type={f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : f.type === 'password' ? 'password' : 'text'} required={f.required}
                   autoComplete={f.type === 'password' ? 'new-password' : undefined}
                   value={edit[f.key] ?? ''} onChange={(e) => setEdit({ ...edit, [f.key]: e.target.value })} />
               )}
-              {f.hint && <small className="muted">{f.hint}</small>}
+              {f.hint && <small className="muted">{typeof f.hint === 'function' ? f.hint(edit) : f.hint}</small>}
             </FieldWrap>
           ))}
           <div className="full row">

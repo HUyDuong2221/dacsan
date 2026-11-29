@@ -17,9 +17,11 @@ body:has(.v7){background:#FBFAF7}
 .v7-track{display:flex;height:100%;transition:transform 700ms cubic-bezier(.65,0,.25,1)}
 .v7-slide{flex:0 0 100%;height:100%;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;background:linear-gradient(135deg,#03368D 0%,#1F4BB8 60%,#2a5bd0 100%)}
 .v7-slide.has-img{background:#E6E8EE}
-.v7-slide img{position:relative;width:100%;height:100%;object-fit:cover;object-position:center 25%}
-.v7-slide.tall img{object-fit:contain;object-position:center}
-.v7-slide.tall img.v7-blur{position:absolute;inset:0;object-fit:cover;filter:blur(24px) brightness(.85);transform:scale(1.15)}
+.v7-slide img{position:relative;width:100%;height:100%;object-fit:contain;object-position:center}
+.v7-slide img.v7-blur{position:absolute;inset:0;object-fit:cover;filter:blur(24px) brightness(.85);transform:scale(1.15)}
+/* Ảnh ngang: co giãn kín khung, không cắt (ảnh lệch tỉ lệ 16:9 sẽ bị kéo giãn). Chỉ trên màn hình lớn:
+   khung điện thoại 4:3 làm ảnh méo quá nhiều. */
+@media(min-width:721px){.v7-slide.wide img:not(.v7-blur){object-fit:fill}}
 .v7-slide span{color:rgba(255,255,255,.18);font-size:clamp(60px,12vw,150px);font-weight:800;font-style:italic;letter-spacing:-.04em}
 .v7-tag{position:absolute;left:0;bottom:0;background:#03368D;color:#fff;font-size:11.5px;font-weight:700;letter-spacing:.16em;padding:8px 14px}
 .v7-arrows{position:absolute;right:14px;bottom:14px;display:flex;gap:8px}
@@ -167,6 +169,26 @@ body:has(.v7){background:#FBFAF7}
 /* "Xem thêm" của Kho lưu trữ: cùng kiểu link "Xem tất cả trên lhh.danang.gov.vn" */
 .v7-arch-more{display:flex;align-items:center;gap:6px;margin:10px 0 -12px auto;padding:4px 0;border:0;background:transparent;color:#03368D;font-size:14px;font-weight:600;cursor:pointer}
 .v7-arch-more:hover{text-decoration:underline;text-underline-offset:4px}
+/* "Trong số này" dưới nút của Số mới nhất: lấp chỗ trống khi cột Tiêu điểm cao hơn. Khối cao 0 + flex:1 nên không
+   làm hàng cao thêm; bài không vừa trọn chiều cao bị đẩy sang cột ẩn bên phải (không bao giờ bị cắt nửa chừng). */
+.v7-intoc{display:none}
+@media(min-width:1101px){
+  .v7-side{display:flex;flex-direction:column}
+  .v7-side>*{flex-shrink:0}
+  .v7-side>.v7-intoc{display:flex;flex-direction:column;flex:1 1 0;min-height:0;margin-top:28px}
+  .v7-intoc h3{margin:0;padding-bottom:8px;border-bottom:1px solid #DCDFE6;font-size:12px;font-weight:800;letter-spacing:.16em;color:#111A2E}
+  .v7-intoc-box{position:relative;flex:1;min-height:0}
+  .v7-intoc ol{position:absolute;inset:0;display:flex;flex-direction:column;flex-wrap:wrap;align-content:flex-start;column-gap:200px;margin:0;padding:0;list-style:none;overflow:hidden}
+  .v7-intoc li{width:100%;border-bottom:1px solid #E1E4EB}
+  .v7-intoc li a{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:12px 0;color:#111A2E}
+  .v7-intoc li span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:14.5px;line-height:1.45;font-weight:600}
+  .v7-intoc li i{flex-shrink:0;font-style:normal;font-size:12px;color:#5B6478;white-space:nowrap}
+  /* trích đoạn tối đa 2 dòng, tiêu đề tối đa 3 dòng: các slide cao gần bằng nhau, bớt khoảng trống phía dưới */
+  .v7-text h2 a{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;padding:.14em 0 .06em;margin:-.14em 0 -.06em} /* đệm để dấu tiếng Việt không bị xén */
+  .v7-text p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  .v7-front{padding-bottom:24px}
+  .v7-front~.v7-topics{padding-top:40px}
+}
 /* ===== Điện thoại ===== */
 @media(max-width:720px){
   /* Tiêu điểm: chỉ hiện slide đang chọn (không xếp chồng) nên chiều cao theo đúng nội dung, không có khoảng trống */

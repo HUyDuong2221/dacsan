@@ -122,6 +122,10 @@ body:has(.adm-root){background:#F4F7FB}
 .adm-main .form input[type=file]{font-size:14px;font-weight:400;max-width:100%}
 .adm-main .form input[type=file]::file-selector-button{min-height:36px;margin-right:10px;padding:0 12px;border:1px solid var(--c-line2);border-radius:var(--r-ctl);background:#fff;color:var(--c-accent);font:inherit;font-weight:600;cursor:pointer;transition:background .15s}
 .adm-main .form input[type=file]::file-selector-button:hover{background:#E7F0FB}
+.adm-main .rm-file{display:flex;flex-direction:column;gap:8px;min-width:0;font-weight:400}
+.adm-main .rm-file-cur{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.adm-main .rm-file-cur span{min-width:0;overflow-wrap:anywhere}
+.adm-main .rm-file-cur a{color:var(--c-accent);font-weight:600}
 .adm-main .form>.full.row{padding-top:14px;border-top:1px solid var(--c-line);position:sticky;bottom:0;background:#fff}
 /* bảng */
 .adm-main .tbl{overflow-x:auto;background:#fff;border:1px solid var(--c-line);border-radius:var(--r-card)}
@@ -188,6 +192,7 @@ body:has(.adm-root){background:#F4F7FB}
 .adm-main .sub-toc.done{border-color:#bfe0cf;border-left-color:#15603A;background:#F2FAF5}
 .adm-main table.t img.t-thumb{display:block;width:132px;height:44px;object-fit:cover;border-radius:6px;border:1px solid var(--c-line)}
 .adm-main .rm-img{display:flex;flex-direction:column;gap:10px;font-weight:400}
+.adm-main .rm-img .btn{align-self:flex-start}
 .adm-main .rm-img img{display:block;max-width:100%;max-height:200px;object-fit:contain;align-self:flex-start;border:1px solid var(--c-line);border-radius:var(--r-ctl);background:var(--c-soft)}
 /* Banner: bảng kích thước theo vị trí */
 .adm-main .bl-tbl .input{min-height:38px;font-size:14.5px}
@@ -294,8 +299,6 @@ body:has(.adm-root){background:#F4F7FB}
   .adm-main .form h3{font-size:19px!important}
   .adm-main .form input[type=checkbox]{width:22px;height:22px}
   /* ô ảnh/tệp: đường dẫn một dòng, nút chọn tệp một dòng */
-  .adm-main .rm-img .row,.adm-main .form label>.row{flex-wrap:wrap!important}
-  .adm-main .rm-img .row .input,.adm-main .form label>.row .input{flex:1 1 100%}
   .adm-main .form input[type=file]::file-selector-button{min-height:42px}
   /* thanh Lưu / Hủy bám đáy, nút to; form bộ lọc (không có tiêu đề) thì không bám */
   .adm-main .form>.full.row{margin:0 -16px -16px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-radius:0 0 10px 10px;box-shadow:0 -8px 18px -12px rgba(11,47,94,.35);z-index:5}

@@ -7,16 +7,26 @@ Trên máy lập trình thay bằng `docker compose` (tệp `docker-compose.yml`
 
 Service `backup` (thư mục `backup/`) chạy cùng các service khác:
 
-- Mỗi ngày lúc `BACKUP_AT` (mặc định 02:00, theo `TZ`, mặc định `Asia/Ho_Chi_Minh`) tạo một tệp
+- Mỗi tuần một lần, vào ngày `BACKUP_DAY` trong tuần (1 = thứ Hai … 7 = Chủ nhật, mặc định 7) lúc `BACKUP_AT` (mặc định 02:00,
+  theo `TZ`, mặc định `Asia/Ho_Chi_Minh`), tạo một tệp
   `dacsan-YYYYmmdd-HHMMSS.tar.gz` trong volume `backups`, gồm:
   - `db.dump`: toàn bộ cơ sở dữ liệu (`pg_dump -Fc`);
   - `media/`: ảnh bìa, PDF, ảnh giao diện, tệp đính kèm;
   - `private/`: bản thảo tác giả gửi (không công khai).
-- Giữ `BACKUP_KEEP` bản mới nhất (mặc định 14), bản cũ hơn tự xóa.
-- Trạng thái lần chạy gần nhất ghi ở `status.json`; trang quản trị **Hệ thống › Sao lưu và bảo mật tệp** hiển thị và cảnh báo nếu hơn 30 giờ chưa có bản thành công.
-- Nút **Sao lưu ngay** trong trang quản trị tạo một bản ngay (bắt đầu trong vòng 20 giây).
+- Máy tắt đúng giờ hẹn thì chạy bù khi service khởi động lại; chạy lỗi thì tự thử lại sau 1 giờ.
+  Lần đầu triển khai (hoặc ngay sau khi nâng cấp, đổi `BACKUP_DAY`) service tạo luôn một bản.
+- Bản sao lưu cũ hơn `BACKUP_KEEP_DAYS` ngày (mặc định 60, khoảng 2 tháng) tự bị xóa. Việc xóa chỉ chạy sau một lần
+  sao lưu thành công, nên sao lưu lỗi kéo dài không làm mất các bản đang có. Chỉ tệp sao lưu bị xóa; dữ liệu của website giữ nguyên.
+- Trạng thái lần chạy gần nhất ghi ở `status.json`; trang quản trị **Hệ thống › Sao lưu và bảo mật tệp** hiển thị và cảnh báo nếu hơn 8 ngày chưa có bản mới.
+- Nút **Sao lưu ngay** trong trang quản trị tạo một bản ngay (bắt đầu trong vài giây).
+- **Trong lúc sao lưu hoặc khôi phục, website ở chế độ bảo trì**: mọi trang (kể cả trang quản trị) hiện thông báo
+  "Website đang bảo trì" và tự hoạt động trở lại khi xong; thao tác ghi bị từ chối. Áp dụng cả với lần sao lưu theo
+  lịch, nên chọn `BACKUP_DAY`/`BACKUP_AT` vào giờ vắng người đọc. Dữ liệu càng lớn, thời gian bảo trì càng lâu.
+  Container `backup` không chạy thì yêu cầu chỉ giữ trang bảo trì tối đa 2 phút.
 
-Dung lượng: mỗi bản chứa đủ media, nên tổng dung lượng ≈ `BACKUP_KEEP` × (DB + media + private). Giảm `BACKUP_KEEP` nếu ổ đĩa nhỏ.
+Dung lượng: mỗi bản chứa đủ media; giữ 60 ngày là khoảng 9 bản hằng tuần (cộng các bản bấm tay), nên tổng dung lượng ≈ 9 × (DB + media + private). Giảm `BACKUP_KEEP_DAYS` nếu ổ đĩa nhỏ.
+
+Với lịch hằng tuần, sự cố có thể làm mất tới 7 ngày dữ liệu. Trước các thao tác lớn (nâng cấp, xóa hàng loạt) hãy bấm **Sao lưu ngay**.
 
 Xem nhanh trên máy chủ:
 
@@ -41,8 +51,48 @@ Bản sao lưu chứa mật khẩu đã băm của người dùng và bản th�
 
 ## 3. Khôi phục
 
-> ⚠️ Khôi phục **ghi đè** cơ sở dữ liệu và tệp hiện có. Kiểm tra kỹ đang chạy lệnh trên **máy nào** và **project nào**
-> (`dacsan` trên server, `dacsan-dev` trên máy lập trình). Nên tạo thêm một bản sao lưu của hiện trạng trước khi khôi phục.
+> ⚠️ Khôi phục đưa **toàn bộ website** về thời điểm của bản sao lưu. Không lấy lại riêng được một bài lỡ xóa.
+> Bài viết, bài gửi, phản biện, đăng ký email, thống kê, nhật ký, tài khoản và mật khẩu đều quay về như cũ.
+> Số đặc san công bố sau thời điểm đó, khi công bố lại có thể gửi email thông báo lần nữa.
+
+### 3.1. Khôi phục từ trang quản trị
+
+Quản trị viên vào **Hệ thống › Sao lưu và bảo mật tệp**, bấm **Khôi phục** ở bản cần dùng, nhập lại mật khẩu và gõ
+`KHÔI PHỤC`. Container `backup` nhận yêu cầu trong vài giây rồi làm lần lượt:
+
+1. Giải nén và kiểm tra bản sao lưu.
+2. **Sao lưu hiện trạng** (lỗi thì dừng). Muốn quay lại như trước khi khôi phục thì khôi phục tiếp từ bản này.
+3. Nạp cơ sở dữ liệu vào database tạm `<POSTGRES_DB>_restore`.
+4. Chép `media/` và `private/` (thêm hoặc ghi đè; tệp mới hơn không có trong bản sao lưu được giữ lại).
+5. Đổi database tạm thành database chính, xóa database cũ.
+6. Backend chạy migration (bản sao lưu từ phiên bản cũ hơn được nâng cấp), ghi **Nhật ký hoạt động**.
+
+Lỗi ở bước 1–5 thì database đang chạy giữ nguyên, trang Sao lưu hiện lý do. (Nếu lỗi giữa bước 4 và 5, một số tệp trùng
+tên có thể đã bị thay bằng bản cũ; khôi phục từ bản ở bước 2 để lấy lại.)
+
+Trong lúc chạy, website hiện trang bảo trì. Xong thì **mọi người phải đăng nhập lại**, bằng mật khẩu tại thời điểm của bản sao lưu.
+
+Cần dung lượng trống trong volume `backups` cho bản sao lưu hiện trạng và bản giải nén, và trong volume database cho
+database tạm. Không khôi phục bản sao lưu tạo bởi phiên bản code **mới hơn** phiên bản đang chạy.
+
+Theo dõi và xử lý sự cố:
+
+```bash
+docker compose -f docker-compose.server.yml logs --tail 40 backup backend
+docker compose -f docker-compose.server.yml exec backup sh -c "cat /backups/restore-status.json"
+```
+
+Container `backup` bị dừng giữa chừng thì khi chạy lại tự chốt trạng thái. Nếu website vẫn báo đang khôi phục dù không
+còn gì chạy (tự mở khóa sau 2 giờ), xóa tệp trạng thái:
+`docker compose -f docker-compose.server.yml exec backup rm -f /backups/restore-status.json /backups/.running`.
+
+Ai có tài khoản quản trị viên đều ghi đè được dữ liệu bằng nút này: giữ mật khẩu mạnh, chỉ cấp vai trò quản trị cho
+người cần thiết.
+
+### 3.2. Khôi phục bằng lệnh (khi không vào được trang quản trị, hoặc chuyển máy chủ)
+
+> Kiểm tra kỹ đang chạy lệnh trên **máy nào** và **project nào** (`dacsan` trên server, `dacsan-dev` trên máy lập trình).
+> Nên tạo thêm một bản sao lưu của hiện trạng trước khi khôi phục.
 
 Ví dụ khôi phục tệp `dacsan-20261122-020000.tar.gz` trên server:
 
