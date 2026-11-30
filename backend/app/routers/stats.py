@@ -21,10 +21,10 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..models import SUBMISSION_STATUSES, Issue, Submission, SubmissionHistory, TocEntry, ViewStat
-from ..security import client_ip, require_roles
+from ..security import client_ip, require
 
 public_router = APIRouter()
-admin_router = APIRouter(prefix="/stats", dependencies=[Depends(require_roles("admin", "editor"))])
+admin_router = APIRouter(prefix="/stats", dependencies=[Depends(require("stats.view"))])
 
 VN = timezone(timedelta(hours=7))
 KINDS = {"view": "Lượt xem", "read": "Lượt đọc PDF", "download": "Lượt tải PDF"}

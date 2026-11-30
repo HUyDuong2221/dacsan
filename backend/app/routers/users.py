@@ -1,4 +1,8 @@
-"""Quản lý người dùng và phân quyền (chỉ quản trị viên)."""
+"""Quản lý người dùng (quyền "users.manage"). Mỗi người giữ một vai trò (routers/roles.py).
+
+Chống leo thang quyền: người không phải quản trị viên chỉ gán, sửa, xóa được tài khoản có vai trò nằm trong quyền của
+mình, nên không tạo hay chiếm được tài khoản quản trị.
+"""
 import re
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
@@ -8,8 +12,11 @@ from sqlalchemy.orm import Session
 
 from ..services import audit, mailer
 from ..db import get_db
-from ..models import User
-from ..security import RESET_MINUTES, ROLES, hash_password, make_reset_token, require_roles
+from ..models import Role, User
+from ..permissions import ADMIN_ROLE, DEFAULT_ROLE
+from ..security import RESET_MINUTES, hash_password, make_reset_token, require
+from ..services.roles import role_by_code
+from .roles import can_assign
 
 router = APIRouter(prefix="/users")
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -20,7 +27,9 @@ def user_dict(u: User) -> dict:
         "id": u.id,
         "email": u.email,
         "full_name": u.full_name,
-        "role": u.role,
+        "role": u.role.code,
+        "role_id": u.role_id,
+        "role_name": u.role.name,
         "is_active": u.is_active,
         "pending": bool(u.pending),
         "status_label": "Chờ duyệt" if u.pending else ("Đang hoạt động" if u.is_active else "Đã khóa"),
@@ -31,7 +40,7 @@ def user_dict(u: User) -> dict:
 class UserIn(BaseModel):
     email: str | None = None
     full_name: str | None = None
-    role: str | None = None
+    role: str | None = None  # mã vai trò (Role.code)
     is_active: bool | None = None
     password: str | None = None
 
@@ -43,8 +52,6 @@ def _check(body: UserIn, creating: bool) -> None:
             raise HTTPException(422, "Email không hợp lệ")
     elif creating:
         raise HTTPException(422, "Thiếu email")
-    if body.role is not None and body.role not in ROLES:
-        raise HTTPException(422, f"Vai trò phải là một trong: {', '.join(ROLES)}")
     if creating and not body.password:
         raise HTTPException(422, "Thiếu mật khẩu")
     if body.password and len(body.password) < 8:
@@ -52,19 +59,38 @@ def _check(body: UserIn, creating: bool) -> None:
 
 
 def _active_admins(db: Session, exclude_id: int | None = None) -> int:
-    q = select(func.count()).select_from(User).where(User.role == "admin", User.is_active.is_(True))
+    q = select(func.count()).select_from(User).join(User.role).where(Role.code == ADMIN_ROLE, User.is_active.is_(True))
     if exclude_id is not None:
         q = q.where(User.id != exclude_id)
     return db.scalar(q) or 0
 
 
+def _role(db: Session, me: User, code: str) -> Role:
+    """Vai trò cần gán: phải tồn tại và người thao tác được phép gán."""
+    role = role_by_code(db, code)
+    if not role:
+        raise HTTPException(422, "Vai trò không tồn tại")
+    if not can_assign(me, role):
+        raise HTTPException(403, f"Bạn không đủ quyền để gán vai trò “{role.name}”")
+    return role
+
+
+def _manageable(db: Session, me: User, user_id: int) -> User:
+    u = db.get(User, user_id)
+    if not u:
+        raise HTTPException(404, "Không tìm thấy người dùng")
+    if u.id != me.id and not can_assign(me, u.role):
+        raise HTTPException(403, "Tài khoản này có quyền vượt quá quyền của bạn")
+    return u
+
+
 @router.get("")
-def list_users(db: Session = Depends(get_db), me: User = Depends(require_roles("admin"))):
+def list_users(db: Session = Depends(get_db), me: User = Depends(require("users.manage"))):
     return [user_dict(u) for u in db.scalars(select(User).order_by(User.id))]
 
 
 @router.post("", status_code=201)
-def create_user(body: UserIn, request: Request, db: Session = Depends(get_db), me: User = Depends(require_roles("admin"))):
+def create_user(body: UserIn, request: Request, db: Session = Depends(get_db), me: User = Depends(require("users.manage"))):
     _check(body, creating=True)
     email = body.email.strip().lower()
     if db.scalars(select(User).where(User.email == email)).first():
@@ -72,29 +98,28 @@ def create_user(body: UserIn, request: Request, db: Session = Depends(get_db), m
     u = User(
         email=email,
         full_name=(body.full_name or "").strip()[:200],
-        role=body.role or "contributor",
+        role=_role(db, me, body.role or DEFAULT_ROLE),
         is_active=True if body.is_active is None else body.is_active,
         password_hash=hash_password(body.password),
     )
     db.add(u)
     db.commit()
     db.refresh(u)
-    audit.note(request, f"{u.email} ({u.role})", entity_id=u.id)
+    audit.note(request, f"{u.email} ({u.role.name})", entity_id=u.id)
     return user_dict(u)
 
 
 @router.put("/{user_id}")
 def update_user(user_id: int, body: UserIn, request: Request, bg: BackgroundTasks, db: Session = Depends(get_db),
-                me: User = Depends(require_roles("admin"))):
-    u = db.get(User, user_id)
-    if not u:
-        raise HTTPException(404, "Không tìm thấy người dùng")
+                me: User = Depends(require("users.manage"))):
+    u = _manageable(db, me, user_id)
     _check(body, creating=False)
-    new_role = body.role if body.role is not None else u.role
+    changing = body.role is not None and body.role != u.role.code
     new_active = body.is_active if body.is_active is not None else u.is_active
-    if u.id == me.id and (new_role != "admin" or not new_active):
-        raise HTTPException(422, "Bạn không thể tự hạ quyền hoặc tự khóa tài khoản của mình")
-    if u.role == "admin" and u.is_active and (new_role != "admin" or not new_active) and _active_admins(db, u.id) == 0:
+    if u.id == me.id and (changing or not new_active):
+        raise HTTPException(422, "Bạn không thể tự đổi vai trò hoặc tự khóa tài khoản của mình")
+    new_role = _role(db, me, body.role) if changing else u.role
+    if u.role.is_admin and u.is_active and (not new_role.is_admin or not new_active) and _active_admins(db, u.id) == 0:
         raise HTTPException(422, "Phải còn ít nhất một quản trị viên đang hoạt động")
     if body.email is not None:
         email = body.email.strip().lower()
@@ -113,8 +138,7 @@ def update_user(user_id: int, body: UserIn, request: Request, bg: BackgroundTask
         u.pending = False
         text, page = mailer.render(db, "Tài khoản đã được duyệt", [
             f"Chào {u.full_name or u.email},",
-            f"Quản trị viên đã duyệt tài khoản của bạn trên trang quản trị Đặc san (vai trò: "
-            f"{ {'admin': 'Quản trị viên', 'editor': 'Biên tập viên'}.get(u.role, 'Cộng tác viên') }).",
+            f"Quản trị viên đã duyệt tài khoản của bạn trên trang quản trị Đặc san (vai trò: {u.role.name}).",
             "Đăng nhập bằng email và mật khẩu bạn đã đặt khi đăng ký.",
         ], ("Đăng nhập", mailer.site_url("/admin")))
         mail_ids.append(mailer.queue(db, u.email, "Tài khoản Đặc san KH&PT của bạn đã được duyệt", text, "account_approved", page).id)
@@ -129,12 +153,10 @@ def update_user(user_id: int, body: UserIn, request: Request, bg: BackgroundTask
 
 @router.post("/{user_id}/reset-link")
 def send_reset_link(user_id: int, request: Request, bg: BackgroundTasks, db: Session = Depends(get_db),
-                    me: User = Depends(require_roles("admin"))):
+                    me: User = Depends(require("users.manage"))):
     """Quản trị viên gửi liên kết đặt lại mật khẩu cho một người dùng (cùng luồng với "Quên mật khẩu").
     Trả thêm liên kết để chuyển tay khi chưa cấu hình SMTP."""
-    u = db.get(User, user_id)
-    if not u:
-        raise HTTPException(404, "Không tìm thấy người dùng")
+    u = _manageable(db, me, user_id)
     if u.pending or not u.is_active:
         raise HTTPException(422, "Chỉ đặt lại mật khẩu cho tài khoản đang hoạt động")
     link = mailer.site_url(f"/admin/dat-lai-mat-khau?token={make_reset_token(u)}")
@@ -151,13 +173,11 @@ def send_reset_link(user_id: int, request: Request, bg: BackgroundTasks, db: Ses
 
 
 @router.delete("/{user_id}", status_code=204)
-def delete_user(user_id: int, request: Request, db: Session = Depends(get_db), me: User = Depends(require_roles("admin"))):
-    u = db.get(User, user_id)
-    if not u:
-        raise HTTPException(404, "Không tìm thấy người dùng")
+def delete_user(user_id: int, request: Request, db: Session = Depends(get_db), me: User = Depends(require("users.manage"))):
+    u = _manageable(db, me, user_id)
     if u.id == me.id:
         raise HTTPException(422, "Bạn không thể tự xóa tài khoản của mình")
-    if u.role == "admin" and u.is_active and _active_admins(db, u.id) == 0:
+    if u.role.is_admin and u.is_active and _active_admins(db, u.id) == 0:
         raise HTTPException(422, "Phải còn ít nhất một quản trị viên đang hoạt động")
     audit.note(request, u.email)
     db.delete(u)

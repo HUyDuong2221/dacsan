@@ -11,9 +11,17 @@ def test_alembic_migrations_on_existing_db(tmp_path):
     from sqlalchemy import create_engine, inspect, text
 
     eng = create_engine(f"sqlite:///{tmp_path}/old.db")
-    legacy = [t for t in Base.metadata.sorted_tables if not t.info.get("alembic") and t.name != "submissions"]
+    old_shape = ("submissions", "users", "roles")  # users chưa có role_id, bảng roles chưa tồn tại
+    legacy = [t for t in Base.metadata.sorted_tables if not t.info.get("alembic") and t.name not in old_shape]
     Base.metadata.create_all(eng, tables=legacy)
     with eng.begin() as c:
+        c.execute(text(
+            "CREATE TABLE users (id INTEGER PRIMARY KEY, email VARCHAR(255) UNIQUE, password_hash VARCHAR(255), "
+            "role VARCHAR(20), full_name VARCHAR(200) NOT NULL DEFAULT '', is_active BOOLEAN NOT NULL DEFAULT 1, "
+            "created_at DATETIME DEFAULT CURRENT_TIMESTAMP)"))
+        c.execute(text(
+            "INSERT INTO users (id, email, password_hash, role, full_name) VALUES (1, 'qt@x.vn', 'h1', 'admin', 'QT'), "
+            "(2, 'bt@x.vn', 'h2', 'editor', 'BT'), (3, 'ctv@x.vn', 'h3', 'contributor', ''), (4, 'la@x.vn', 'h4', 'root', '')"))
         # bảng submissions đúng hình dạng trước Alembic (chưa có toc_entry_id)
         c.execute(text(
             "CREATE TABLE submissions (id INTEGER PRIMARY KEY, code VARCHAR(16) UNIQUE, name VARCHAR(200), email VARCHAR(255), "
@@ -43,7 +51,7 @@ def test_alembic_migrations_on_existing_db(tmp_path):
     assert "toc_entry_id" in {col["name"] for col in insp.get_columns("submissions")}
     assert any(fk["referred_table"] == "toc_entries" for fk in insp.get_foreign_keys("submissions"))
     with eng.connect() as c:
-        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0013_post_cover"
+        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0014_roles"
         assert c.execute(text("SELECT count(*) FROM pages")).scalar() == 3  # 3 trang khung
         assert [tuple(r) for r in c.execute(text("SELECT image_url, link, alt, position FROM banners"))] == [
             ("/media/banner/cu.jpg", "/issues", "Banner cũ", "top")]
@@ -52,4 +60,13 @@ def test_alembic_migrations_on_existing_db(tmp_path):
         assert notified == {"so-cu": 1, "so-nhap": 0}
         row = c.execute(text("SELECT status, toc_entry_id FROM submissions WHERE code='OLD1'")).one()
         assert tuple(row) == ("accepted", None)
+        # vai trò dạng chuỗi chuyển thành khóa ngoại; giá trị lạ về cộng tác viên; dữ liệu người dùng giữ nguyên
+        users = c.execute(text("SELECT u.email, u.password_hash, r.code FROM users u JOIN roles r ON r.id = u.role_id "
+                               "ORDER BY u.id")).all()
+        assert [tuple(u) for u in users] == [("qt@x.vn", "h1", "admin"), ("bt@x.vn", "h2", "editor"),
+                                             ("ctv@x.vn", "h3", "contributor"), ("la@x.vn", "h4", "contributor")]
+        assert c.execute(text("SELECT count(*) FROM roles")).scalar() == 3
+    insp = inspect(eng)
+    assert "role" not in {col["name"] for col in insp.get_columns("users")}
+    assert any(fk["referred_table"] == "roles" for fk in insp.get_foreign_keys("users"))
     eng.dispose()

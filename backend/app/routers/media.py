@@ -8,8 +8,8 @@ from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..db import get_db
-from ..models import BANNER_POSITIONS, Banner, Issue, Setting
-from ..security import EDIT, STAFF, require_roles
+from ..models import BANNER_POSITIONS, Banner, Issue, Setting, User
+from ..security import require
 from ..services import audit, scanner
 
 router = APIRouter()
@@ -44,17 +44,22 @@ def pdf_page_count(url: str | None) -> int | None:
 
 MEDIA_KINDS = ("logo", "banner")
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp"}
+# quyền soạn nội dung có tải tệp lên kho chung; kho logo/banner chỉ dành cho quyền Giao diện
+UPLOAD = ("issues.manage", "toc.edit", "posts.manage", "activities.manage", "pages.manage", "spotlights.manage",
+          "appearance.manage")
 ALLOWED = {".jpg", ".jpeg", ".png", ".webp", ".pdf", ".doc", ".docx", ".xls", ".xlsx"}
 
 
-@router.post("/upload", dependencies=[Depends(require_roles(*STAFF))])
-async def upload(file: UploadFile, request: Request, kind: str = ""):
+@router.post("/upload")
+async def upload(file: UploadFile, request: Request, kind: str = "", user: User = Depends(require(*UPLOAD))):
     """kind: "" = kho chung (bìa số, ảnh bài...), "logo", "banner" = kho riêng của từng loại ảnh giao diện."""
     ext = os.path.splitext(file.filename or "")[1].lower()
     if ext not in ALLOWED:
         raise HTTPException(415, f"Định dạng không được phép: {ext or '?'}")
     if kind and kind not in MEDIA_KINDS:
         raise HTTPException(400, "Loại ảnh không hợp lệ")
+    if kind and not user.can("appearance.manage"):
+        raise HTTPException(403, "Bạn không có quyền thực hiện thao tác này")
     if kind and ext not in IMAGE_EXT:
         raise HTTPException(415, "Chỉ nhận ảnh jpg, png, webp")
     folder = os.path.join(settings.media_dir, kind) if kind else settings.media_dir
@@ -91,7 +96,7 @@ def _media_usage(db: Session) -> dict[str, list[str]]:
     return use
 
 
-@router.get("/media", dependencies=[Depends(require_roles(*STAFF))])
+@router.get("/media", dependencies=[Depends(require("appearance.manage"))])
 def list_media(kind: str = "logo", db: Session = Depends(get_db)):
     """Kho ảnh riêng của từng loại (logo | banner), mới nhất trước."""
     if kind not in MEDIA_KINDS:
@@ -110,7 +115,7 @@ def list_media(kind: str = "logo", db: Session = Depends(get_db)):
     return items[:200]
 
 
-@router.delete("/media/{kind}/{name}", status_code=204, dependencies=[Depends(require_roles(*EDIT))])
+@router.delete("/media/{kind}/{name}", status_code=204, dependencies=[Depends(require("appearance.manage"))])
 def delete_media(kind: str, name: str, request: Request, db: Session = Depends(get_db)):
     if kind not in MEDIA_KINDS:
         raise HTTPException(400, "Loại ảnh không hợp lệ")

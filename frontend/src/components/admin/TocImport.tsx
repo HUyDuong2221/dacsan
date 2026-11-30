@@ -5,7 +5,7 @@ import Portal from '../ui/Portal';
 
 type Item = { field: string; author: string; title: string; page: number; on: boolean };
 
-export default function TocImport({ issue, token, onAuthError, onDone }: { issue: any; token: string; onAuthError: () => void; onDone?: () => void }) {
+export default function TocImport({ issue, token, canReplace, onAuthError, onDone }: { issue: any; token: string; canReplace: boolean; onAuthError: () => void; onDone?: () => void }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [items, setItems] = useState<Item[]>([]);
@@ -82,10 +82,12 @@ export default function TocImport({ issue, token, onAuthError, onDone }: { issue
                       </tbody>
                     </table>
                   </div>
-                  <label className="row" style={{ marginTop: 14, gap: 8, fontSize: 14 }}>
-                    <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
-                    Xóa mục lục hiện có của số này rồi tạo lại (dùng khi mục lục đã nhập sai; toàn văn đã nhập cho các dòng cũ cũng bị xóa)
-                  </label>
+                  {canReplace && (
+                    <label className="row" style={{ marginTop: 14, gap: 8, fontSize: 14 }}>
+                      <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
+                      Xóa mục lục hiện có của số này rồi tạo lại (dùng khi mục lục đã nhập sai; toàn văn đã nhập cho các dòng cũ cũng bị xóa)
+                    </label>
+                  )}
                   <div className="row" style={{ marginTop: 16 }}>
                     <button className="btn" disabled={busy || !count} onClick={create}>Thêm {count} dòng vào mục lục</button>
                     <button className="btn ghost" onClick={() => setOpen(false)}>Hủy</button>

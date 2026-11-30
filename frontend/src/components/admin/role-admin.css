@@ -1,0 +1,72 @@
+/* Quản lý vai trò (RoleAdmin) và liên kết sang trang này ở mục Người dùng */
+.role-link{min-height:32px;padding:0;border:0;background:none;color:var(--a-accent,#0B4F9C);font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.adm-main p .role-link{min-height:0}
+.adm-main .role-warn,.adm-main .role-tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11.5px;font-style:normal;font-weight:600;white-space:nowrap}
+.adm-main .role-tag{margin-left:8px;background:#E7F0FB;color:#0B3C7A}
+.adm-main .role-warn{background:#FDF1DC;color:#7A4800;vertical-align:1px}
+
+/* trang thêm / sửa vai trò */
+.adm-main .role-ed{display:flex;flex-direction:column;gap:20px}
+.adm-main .role-top{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.adm-main .role-top .role-link{font-size:13.5px}
+.adm-main .role-top h2{margin:0;font-size:22px;color:var(--c-navy)}
+.adm-main .role-top p{margin:0;font-size:14px;color:var(--c-mute)}
+.adm-main .role-card{background:#fff;border:1px solid var(--c-line);border-radius:14px;overflow:hidden}
+.adm-main .role-info{display:flex;flex-wrap:wrap;gap:16px;padding:20px 24px}
+.adm-main .role-info label{display:flex;flex-direction:column;gap:7px;min-width:0;font-size:14px;font-weight:600}
+.adm-main .role-info label:first-child{flex:1 1 260px}
+.adm-main .role-info label:last-child{flex:2 1 380px}
+.adm-main .role-info .input{font-size:15px;font-weight:400}
+.adm-main .role-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;padding:18px 24px;border-bottom:1px solid var(--c-line)}
+.adm-main .role-head h3{margin:0 0 4px;font-family:inherit;font-size:18px;color:var(--c-navy)}
+.adm-main .role-head p{margin:0;font-size:13.5px;color:var(--c-mute)}
+.adm-main .role-quick{display:flex;flex-wrap:wrap;gap:8px}
+
+/* mỗi nhóm: dòng tiêu đề ở trên, bên dưới các chức năng dạng ô bằng nhau, thẳng cột giữa các nhóm (tối đa 4 ô một hàng) */
+.adm-main .role-grp{display:flex;flex-direction:column;gap:12px;padding:18px 24px 20px}
+.adm-main .role-grp+.role-grp{border-top:1px solid #E8EEF6}
+.adm-main .role-rail{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.adm-main .role-rail h4{position:relative;margin:0;padding-left:14px;font-family:inherit;font-size:18px;font-weight:700;line-height:1.4;color:var(--c-navy)}
+.adm-main .role-rail h4::before{content:"";position:absolute;left:0;top:3px;bottom:3px;width:5px;border-radius:3px;background:var(--c-gold)}
+.adm-main .role-rail .role-link{font-size:13.5px}
+.adm-main .role-count{padding:3px 10px;border-radius:999px;background:var(--c-soft);color:var(--c-mute);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.adm-main .role-count.on{background:#E7F0FB;color:#0B3C7A}
+.adm-main .role-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(min(260px,100%),calc(25% - 8px)),1fr));grid-auto-rows:1fr;gap:10px}
+/* min-height đủ cho ô nhiều chữ nhất, để mọi ô ở mọi nhóm cao bằng nhau */
+.adm-main .role-tile{box-sizing:border-box;min-height:128px;display:flex;align-items:flex-start;gap:12px;min-width:0;padding:12px 14px;border:1px solid var(--c-line);border-radius:10px;background:#fff;cursor:pointer;transition:border-color .15s,background .15s}
+.adm-main .role-tile:hover{border-color:#9DB7DA}
+.adm-main .role-tile.on{border-color:var(--c-accent);background:#EEF5FD}
+.adm-main .role-tile:focus-within{box-shadow:0 0 0 3px rgba(11,79,156,.18)}
+.adm-main .role-tile.locked{cursor:default}
+.adm-main .role-tile.locked:not(.on){border-style:dashed;background:#FAFBFD}
+.adm-main .role-tile.locked:not(.on):hover{border-color:var(--c-line)}
+.adm-main .role-tile input{flex:0 0 18px;width:18px;height:18px;margin:1px 0 0;accent-color:var(--c-accent);cursor:inherit}
+.adm-main .role-tile>span{display:flex;flex-direction:column;gap:4px;min-width:0}
+.adm-main .role-tile b{font-size:14px;font-weight:600;line-height:1.4}
+.adm-main .role-tile small{font-size:12.5px;line-height:1.5;color:var(--c-mute)}
+
+/* thanh lưu dính đáy; chừa chỗ bên phải cho nút nổi của site */
+.adm-main .role-foot{position:sticky;bottom:0;z-index:5}
+.adm-main .role-foot .err{margin-bottom:8px}
+.adm-main .role-bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding:14px 76px 14px 20px;background:#fff;border:1px solid var(--c-line);border-radius:14px 14px 0 0;box-shadow:0 -10px 24px -16px rgba(11,47,94,.35)}
+.adm-main .role-acts{display:flex;gap:10px}
+.adm-main .role-sum{flex:1 1 220px;display:flex;flex-direction:column;gap:8px;font-size:14px}
+.adm-main .role-sum b{color:var(--c-navy)}
+.adm-main .role-sum i{font-style:normal;color:#7A4800}
+.adm-main .role-meter{display:block;height:6px;max-width:320px;border-radius:999px;background:#E7F0FB;overflow:hidden}
+.adm-main .role-meter span{display:block;height:100%;background:var(--c-accent);transition:width .2s}
+
+@media(max-width:720px){
+  .adm-main .role-ed{gap:12px}
+  .adm-main .role-info,.adm-main .role-head,.adm-main .role-grp{padding:14px}
+  .adm-main .role-info .input{min-height:44px;font-size:16px}
+  .adm-main .role-quick{width:100%}
+  .adm-main .role-quick .btn{flex:1}
+  .adm-main .role-rail h4{flex:1 0 100%}
+  .adm-main .role-tiles{grid-auto-rows:auto}
+  .adm-main .role-tile{min-height:0}
+  .adm-main .role-bar{padding:10px 64px 10px 12px}
+  .adm-main .role-acts{width:100%}
+  .adm-main .role-acts .btn{flex:1;min-height:44px}
+  .adm-main .role-sum{flex-basis:100%;order:-1;font-size:13px}
+}

@@ -1,5 +1,5 @@
 // Toàn văn bài: markdown-lite ("## Đề mục", đoạn cách nhau một dòng trống, "![chú thích](/media/...)").
-export type Block = { t: 'h'; text: string; id: string } | { t: 'p'; text: string } | { t: 'img'; alt: string; src: string };
+type Block ={ t: 'h'; text: string; id: string } | { t: 'p'; text: string } | { t: 'img'; alt: string; src: string };
 
 export function parseBody(body: string): Block[] {
   const out: Block[] = [];

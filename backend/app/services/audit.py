@@ -22,9 +22,9 @@ WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 SKIP_SUFFIXES = ("/toc/preview", "/preview-link")  # POST nhưng chỉ đọc
 
 ENTITY_LABELS = {
-    "auth": "Tài khoản", "users": "Người dùng", "issues": "Số đặc san", "toc-entries": "Mục lục", "fields": "Chuyên mục",
+    "auth": "Tài khoản", "users": "Người dùng", "roles": "Vai trò", "issues": "Số đặc san", "toc-entries": "Mục lục", "fields": "Chuyên mục",
     "submissions": "Bài gửi", "activities": "Hoạt động", "activity-types": "Loại hoạt động",
-    "documents": "Tư liệu", "pages": "Trang nội dung", "settings": "Cấu hình site", "subscribers": "Đăng ký email",
+    "documents": "Tư liệu", "pages": "Trang nội dung", "settings": "Thông tin và giao diện", "subscribers": "Đăng ký email",
     "upload": "Tệp tải lên", "media": "Kho ảnh", "banners": "Banner", "outbox": "Hộp thư đi",
     "backups": "Sao lưu", "pdf-articles": "Bài từ PDF", "posts": "Bài viết", "spotlights": "Tiêu điểm", "submissions_public": "Bài gửi (tác giả)",
 }

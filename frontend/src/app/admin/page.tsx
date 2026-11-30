@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
 import ResourceManager, { ResourceDef, adm } from '@/components/admin/ResourceManager';
-import { ADMIN, EDIT, GROUPS, ICONS, RESOURCES, ROLE_LABELS, SUB_KEYS, SUBMENUS, TAB_ROLES } from '@/components/admin/resources';
+import { Can, GROUPS, ICONS, RESOURCES, SUB_KEYS, SUBMENUS, TAB_PERMS, limitResource } from '@/components/admin/resources';
+import RoleAdmin from '@/components/admin/RoleAdmin';
 import IssueToc from '@/components/admin/IssueToc';
 import SubmissionsManager from '@/components/admin/SubmissionsManager';
 import ImageSetting from '@/components/admin/ImageSetting';
@@ -17,6 +18,7 @@ import BackupView from '@/components/admin/BackupView';
 import AuthScreen from '@/components/admin/AuthScreen';
 import IssuePreviewButton from '@/components/admin/IssuePreviewButton';
 import SpotlightAdmin from '@/components/admin/SpotlightAdmin';
+import SiteInfo from '@/components/admin/SiteInfo';
 import UserResetButton from '@/components/admin/UserResetButton';
 import { get } from '@/lib/api';
 import useCardTables from '@/components/admin/useCardTables';
@@ -29,7 +31,7 @@ export default function Admin() {
   const [pwView, setPwView] = useState(false); // trang Đổi mật khẩu (vẫn nằm trong khung quản trị)
   const setTab = (k: string) => { setPwView(false); setTabRaw(k); };
   const [menuOpen, setMenuOpen] = useState<Record<string, boolean>>({});
-  const [me, setMe] = useState<{ email: string; full_name: string; role: string; phone?: string; position?: string; created_at?: string | null } | null>(null);
+  const [me, setMe] = useState<Me | null>(null);
   const [q, setQ] = useState('');
   const [newSubs, setNewSubs] = useState(0); // số bài gửi "Mới nhận", hiện cạnh mục Bài gửi
   const [pendingUsers, setPendingUsers] = useState(0); // tài khoản tự đăng ký chờ duyệt, cạnh mục Người dùng
@@ -44,15 +46,15 @@ export default function Admin() {
     adm('/auth/me', token).then(setMe).catch(() => logout());
   }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Đếm bài gửi mới (chỉ quản trị viên, biên tập viên được xem bài gửi); tải lại khi đổi mục
+  // Đếm bài gửi mới (cần quyền xem bài gửi); tải lại khi đổi mục
   // để số giảm ngay sau khi xử lý bài trong mục Bài gửi.
   useEffect(() => {
-    if (!token || !me || !EDIT.includes(me.role)) return;
+    if (!token || !me?.permissions.includes('submissions.view')) return;
     adm('/submissions/count?status=new', token).then((d) => setNewSubs(d.count || 0)).catch(() => {});
   }, [token, me, tab]);
 
   useEffect(() => {
-    if (!token || me?.role !== 'admin') return;
+    if (!token || !me?.permissions.includes('users.manage')) return;
     adm('/users', token).then((us: any[]) => setPendingUsers(us.filter((u) => u.pending).length)).catch(() => {});
   }, [token, me, tab]);
 
@@ -85,11 +87,13 @@ export default function Admin() {
 
   if (!me) return <div className="wrap page"><p className="muted">Đang tải…</p></div>;
 
-  const role = me.role;
-  const tabs = RESOURCES.filter((r) => (TAB_ROLES[r.key] || ADMIN).includes(role));
-  const cur: ResourceDef = pwView ? { key: 'password', title: 'Tài khoản của tôi', fields: [] } : tabs.find((r) => r.key === tab) || tabs[0];
-  // cộng tác viên chỉ xem danh sách số, vào "Mục lục" để nhập; không thêm/sửa/xóa số
-  const res: ResourceDef = cur.key === 'issues' && role === 'contributor' ? { ...cur, readonly: true, noDelete: true } : cur;
+  const can: Can = (...p) => p.some((x) => me.permissions.includes(x));
+  const tabs = RESOURCES.filter((r) => can(...(TAB_PERMS[r.key] || [])));
+  const views = tabs.filter((r) => !SUBMENUS[r.key]); // mục có trang riêng (mục cha chỉ để mở menu con)
+  // vai trò chưa được cấp chức năng nào: chỉ còn trang tài khoản
+  const cur: ResourceDef = pwView || !views.length ? { key: 'password', title: 'Tài khoản của tôi', fields: [] } : views.find((r) => r.key === tab) || views[0];
+  // thiếu quyền thì bớt nút thêm/sửa/xóa và khóa ô Công bố (ví dụ chỉ có quyền mục lục: xem danh sách số, vào "Mục lục")
+  const res = limitResource(cur, can);
 
   // Nhóm và mục cha của mục đang mở (cho thanh đường dẫn)
   const parentKey = Object.keys(SUBMENUS).find((k) => SUBMENUS[k].includes(cur.key));
@@ -100,6 +104,14 @@ export default function Admin() {
   const match = (r: ResourceDef) => !needle || fold(r.title).includes(needle);
   const subsOf = (key: string) => (SUBMENUS[key] || []).map((k) => tabs.find((t) => t.key === k)).filter(Boolean) as ResourceDef[];
   const who = me.full_name || me.email;
+  // Số đếm cạnh mục menu; mục cha "Người dùng" mang số của mục con khi đang đóng
+  const countOf = (key: string) => (key === 'submissions' ? newSubs : key === 'users' || key === 'people' ? pendingUsers : 0);
+  const countText = (key: string) => (key === 'submissions' ? 'bài gửi mới nhận' : 'tài khoản chờ duyệt');
+  const badge = (key: string) => {
+    const n = countOf(key);
+    return n > 0 ? <span className="cnt warn" aria-hidden="true" title={`${n} ${countText(key)}`}>{n > 99 ? '99+' : n}</span> : null;
+  };
+  const countLabel = (r: ResourceDef) => (countOf(r.key) ? `${r.title}, ${countOf(r.key)} ${countText(r.key)}` : undefined);
 
   return (
     <div className="wrap page adm-root adm-app">
@@ -134,14 +146,12 @@ export default function Admin() {
                   <h4>{g.title}</h4>
                   {items.map((r) => {
                     const subs = subsOf(r.key);
-                    const cnt = r.key === 'submissions' ? newSubs : r.key === 'users' ? pendingUsers : 0;
-                    const cntText = r.key === 'users' ? 'tài khoản chờ duyệt' : 'bài gửi mới nhận';
                     if (!subs.length)
                       return (
                         <button key={r.key} type="button" className={'adm-item' + (cur.key === r.key ? ' on' : '')} aria-current={cur.key === r.key ? 'page' : undefined} onClick={() => go(r.key)}
-                          aria-label={cnt ? `${r.title}, ${cnt} ${cntText}` : undefined}>
+                          aria-label={countLabel(r)}>
                           <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[r.key]} /></svg><span className="lbl">{r.title}</span>
-                          {cnt > 0 && <span className="cnt warn" aria-hidden="true" title={`${cnt} ${cntText}`}>{cnt > 99 ? '99+' : cnt}</span>}
+                          {badge(r.key)}
                         </button>
                       );
                     const active = subs.some((x) => x.key === cur.key);
@@ -149,14 +159,16 @@ export default function Admin() {
                     return (
                       <div key={r.key} className="adm-drop">
                         <button type="button" className={'adm-item adm-parent' + (active ? ' in' : '')} aria-expanded={open} aria-controls={`adm-sub-${r.key}`}
-                          onClick={() => { setMenuOpen({ ...menuOpen, [r.key]: !open }); if (!active && !open) setTab(subs[0].key); }}>
+                          onClick={() => { setMenuOpen({ ...menuOpen, [r.key]: !open }); if (!active && !open) setTab(subs[0].key); }}
+                          aria-label={open ? undefined : countLabel(r)}>
                           <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[r.key]} /></svg><span className="lbl">{r.title}</span>
+                          {!open && badge(r.key)}
                           <svg className="adm-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
                         </button>
                         {open && (
                           <div className="adm-sub" id={`adm-sub-${r.key}`}>
                             {subs.map((x) => (
-                              <button key={x.key} type="button" className={'adm-subitem' + (cur.key === x.key ? ' on' : '')} aria-current={cur.key === x.key ? 'page' : undefined} onClick={() => go(x.key)}>{x.title}</button>
+                              <button key={x.key} type="button" className={'adm-subitem' + (cur.key === x.key ? ' on' : '')} aria-current={cur.key === x.key ? 'page' : undefined} onClick={() => go(x.key)} aria-label={countLabel(x)}><span className="lbl">{x.title}</span>{badge(x.key)}</button>
                             ))}
                           </div>
                         )}
@@ -171,7 +183,7 @@ export default function Admin() {
           <div className="adm-acts">
             <div className="adm-user">
               <span className="adm-avatar" aria-hidden="true">{initials(who)}</span>
-              <div><b>{who}</b><span>{ROLE_LABELS[role] || role}</span></div>
+              <div><b>{who}</b><span>{me.role_name}</span></div>
             </div>
             <div className="adm-row2">
               <button type="button" className={'adm-gbtn' + (pwView ? ' on' : '')} aria-current={pwView ? 'page' : undefined} onClick={() => { setPwView(true); setNavOpen(false); window.scrollTo({ top: 0 }); }}>Tài khoản</button>
@@ -190,15 +202,19 @@ export default function Admin() {
           <div className="adm-body" key={'b-' + cur.key}>
             {cur.key === 'users' && (
               <p className="muted" style={{ marginTop: 0, lineHeight: 1.7 }}>
-                <b>Quản trị viên</b>: toàn quyền, gồm quản lý người dùng, cấu hình site, danh sách đăng ký email. ·{' '}
-                <b>Biên tập viên</b>: quản lý số đặc san, mục lục, chuyên mục, hoạt động, bài viết và xử lý bài gửi; được công bố và xóa. ·{' '}
-                <b>Cộng tác viên</b>: chỉ nhập/sửa mục lục và toàn văn của số <b>chưa công bố</b>; không công bố, không xóa, không xem bài gửi.
+                Mỗi người dùng giữ một vai trò; vai trò quyết định các chức năng được dùng.
+                {can('roles.manage') && <> Xem và thiết lập tại <button type="button" className="role-link" onClick={() => go('roles')}>Quản lý vai trò</button>.</>}
               </p>
             )}
+            {!tabs.length && <p className="muted" style={{ marginTop: 0 }}>Vai trò của bạn chưa được cấp chức năng nào. Hãy liên hệ quản trị viên.</p>}
             {cur.key === 'password' ? (
               <AccountPage me={me} token={token} onSaved={(p) => setMe({ ...me, ...p })} onAuthError={logout} />
+            ) : cur.key === 'roles' ? (
+              <RoleAdmin token={token} onAuthError={logout} />
             ) : cur.key === 'spotlights' ? (
               <SpotlightAdmin token={token} onAuthError={logout} />
+            ) : cur.key === 'settings' ? (
+              <SiteInfo token={token} onAuthError={logout} />
             ) : cur.key === 'logo' ? (
               <ImageSetting token={token} onAuthError={logout} settingKey="logo_url" kind="logo"
                 label="Logo đặc san"
@@ -219,13 +235,13 @@ export default function Admin() {
             ) : cur.key === 'audit' ? (
               <AuditLogView token={token} onAuthError={logout} />
             ) : cur.key === 'submissions' ? (
-              <SubmissionsManager token={token} role={role} onAuthError={logout} />
+              <SubmissionsManager token={token} can={can} onAuthError={logout} />
             ) : (
               <ResourceManager
                 key={cur.key} res={res} token={token} onAuthError={logout}
                 rowExtra={cur.key === 'issues' ? (row) => (
                   <>
-                    <IssueToc issue={row} token={token} role={role} onAuthError={logout} />
+                    {can('toc.edit') && <IssueToc issue={row} token={token} can={can} onAuthError={logout} />}
                     <IssuePreviewButton issue={row} token={token} onAuthError={logout} />
                   </>
                 ) : cur.key === 'users' ? (row) => (
@@ -290,7 +306,7 @@ function ChangePassword({ token, onAuthError }: { token: string; onAuthError: ()
   );
 }
 
-function ProfileForm({ me, token, onSaved, onAuthError, pwOpen, onTogglePw }: { pwOpen: boolean; onTogglePw: () => void; me: { email: string; full_name: string; role: string; phone?: string; position?: string; created_at?: string | null }; token: string; onSaved: (p: any) => void; onAuthError: () => void }) {
+function ProfileForm({ me, token, onSaved, onAuthError, pwOpen, onTogglePw }: { pwOpen: boolean; onTogglePw: () => void; me: Me; token: string; onSaved: (p: any) => void; onAuthError: () => void }) {
   const [name, setName] = useState(me.full_name || '');
   const [phone, setPhone] = useState(me.phone || '');
   const [position, setPosition] = useState(me.position || '');
@@ -325,7 +341,7 @@ function ProfileForm({ me, token, onSaved, onAuthError, pwOpen, onTogglePw }: { 
   );
 }
 
-type Me = { email: string; full_name: string; role: string; phone?: string; position?: string; created_at?: string | null };
+type Me = { email: string; full_name: string; role: string; role_name: string; permissions: string[]; phone?: string; position?: string; created_at?: string | null };
 
 function AccountPage({ me, token, onSaved, onAuthError }: { me: Me; token: string; onSaved: (p: any) => void; onAuthError: () => void }) {
   const [pwOpen, setPwOpen] = useState(false);
@@ -339,7 +355,7 @@ function AccountPage({ me, token, onSaved, onAuthError }: { me: Me; token: strin
           <p>{me.email}</p>
         </div>
         <dl className="acc-meta">
-          <div><dt>Vai trò</dt><dd><span className="acc-role">{ROLE_LABELS[me.role] || me.role}</span></dd></div>
+          <div><dt>Vai trò</dt><dd><span className="acc-role">{me.role_name}</span></dd></div>
           {since && <div><dt>Tham gia từ</dt><dd>{since}</dd></div>}
           {me.phone ? <div><dt>Điện thoại</dt><dd>{me.phone}</dd></div> : null}
         </dl>

@@ -14,10 +14,12 @@ from .services.audit import AuditMiddleware
 from .config import settings
 from .db import SessionLocal, engine
 from .models import Activity, ActivityType, Base, Issue, User
-from .routers import (accounts, admin, audit_logs, backups, mail, media, pdf_articles, public, reviews, stats,
+from .routers import (accounts, admin, audit_logs, backups, mail, media, pdf_articles, public, reviews, roles, stats,
                       submissions, toc_import, users)
+from .permissions import ADMIN_ROLE
 from .security import hash_password
 from .seed import seed
+from .services.roles import ensure_roles, role_by_code
 
 
 def run_migrations() -> None:
@@ -61,9 +63,10 @@ def init_db() -> None:
         conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT now()"))
     run_migrations()
     with SessionLocal() as db:
+        ensure_roles(db)
         email = settings.admin_email.strip().lower()
         if not db.scalars(select(User).where(User.email == email)).first():
-            db.add(User(email=email, password_hash=hash_password(settings.admin_password), role="admin"))
+            db.add(User(email=email, password_hash=hash_password(settings.admin_password), role=role_by_code(db, ADMIN_ROLE)))
             db.commit()
         if settings.seed_demo:
             seed(db)
@@ -109,6 +112,7 @@ app.include_router(toc_import.router, prefix="/api/v1/admin")
 app.include_router(audit_logs.router, prefix="/api/v1/admin")
 app.include_router(accounts.router, prefix="/api/v1/admin")
 app.include_router(users.router, prefix="/api/v1/admin")
+app.include_router(roles.router, prefix="/api/v1/admin")
 app.include_router(submissions.public_router, prefix="/api/v1/public")
 app.include_router(submissions.admin_router, prefix="/api/v1/admin")
 app.include_router(reviews.public_router, prefix="/api/v1/public")

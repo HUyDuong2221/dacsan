@@ -4,6 +4,8 @@ from datetime import date, datetime
 from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
+from .permissions import ADMIN_ROLE, ALL_PERMISSIONS, expand
+
 
 class Base(DeclarativeBase):
     pass
@@ -16,12 +18,38 @@ class Stamped:
     )
 
 
+class Role(Base):
+    """Vai trò và danh sách quyền (khóa trong app/permissions.py). Là bảng cha của users (users.role_id).
+
+    Không đánh dấu ALEMBIC_INFO dù ra đời sau Alembic: init_db() phải create_all được bảng này trước users trên DB trống.
+    DB cũ được nâng cấp bằng Alembic 0014."""
+
+    __tablename__ = "roles"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code: Mapped[str] = mapped_column(String(60), unique=True)  # khóa ổn định, tự sinh từ tên khi tạo
+    name: Mapped[str] = mapped_column(String(100), unique=True)
+    description: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    permissions: Mapped[list] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    @property
+    def is_admin(self) -> bool:
+        return self.code == ADMIN_ROLE
+
+    @property
+    def permission_set(self) -> set[str]:
+        """Quyền thực tế: vai trò quản trị luôn có mọi quyền, kể cả quyền thêm sau này. Vai trò khác: quyền đã lưu cộng
+        các quyền đi kèm (requires), bỏ khóa không còn trong danh mục."""
+        return set(ALL_PERMISSIONS) if self.is_admin else set(expand(self.permissions or []))
+
+
 class User(Base):
     __tablename__ = "users"
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(255))
-    role: Mapped[str] = mapped_column(String(20), default="admin")  # admin | editor | contributor
+    role_id: Mapped[int] = mapped_column(ForeignKey("roles.id", ondelete="RESTRICT"), index=True)
+    role: Mapped[Role] = relationship(lazy="joined")
     full_name: Mapped[str] = mapped_column(String(200), default="")
     # hồ sơ cá nhân (cột thêm bằng Alembic 0010)
     phone: Mapped[str] = mapped_column(String(30), default="", server_default="")
@@ -30,6 +58,10 @@ class User(Base):
     # tự đăng ký ở trang đăng nhập, chờ quản trị viên duyệt (cột thêm bằng Alembic 0007)
     pending: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    def can(self, *permissions: str) -> bool:
+        """Có ít nhất một trong các quyền."""
+        return bool(self.role.permission_set.intersection(permissions))
 
 
 class Field(Base):

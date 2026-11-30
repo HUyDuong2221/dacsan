@@ -14,20 +14,10 @@ from sqlalchemy.orm import Session
 from .config import settings
 from .db import get_db
 from .models import User
+from .permissions import ALL_PERMISSIONS
 from .services import restore
 
 bearer = HTTPBearer(auto_error=False)
-
-# Vai trò:
-#   admin       - toàn quyền, quản lý người dùng, cấu hình, danh sách đăng ký email
-#   editor      - biên tập viên: số đặc san, mục lục, chuyên mục, hoạt động, bài viết, bài gửi; được công bố/xóa
-#   contributor - cộng tác viên: nhập/sửa mục lục và toàn văn của số CHƯA công bố; không công bố, không xóa
-ROLES = ("admin", "editor", "contributor")
-# nhóm vai trò dùng với require_roles(*...)
-ADMIN = ("admin",)
-EDIT = ("admin", "editor")
-STAFF = ROLES
-
 
 def hash_password(p: str) -> str:
     return bcrypt.hashpw(p.encode(), bcrypt.gensalt()).decode()
@@ -110,9 +100,14 @@ def current_user(
     return user
 
 
-def require_roles(*roles: str):
+def require(*permissions: str):
+    """Cần ít nhất một trong các quyền (khóa trong app/permissions.py). Vai trò và quyền đọc lại từ DB mỗi request."""
+    unknown = set(permissions) - set(ALL_PERMISSIONS)
+    if unknown or not permissions:  # sai khóa quyền là lỗi lập trình, phát hiện ngay khi khởi động
+        raise ValueError(f"Khóa quyền không hợp lệ: {', '.join(sorted(unknown)) or '(trống)'}")
+
     def dep(user: User = Depends(current_user)) -> User:
-        if user.role not in roles:
+        if not user.can(*permissions):
             raise HTTPException(403, "Bạn không có quyền thực hiện thao tác này")
         return user
 

@@ -13,8 +13,10 @@ from sqlalchemy.orm import Session
 from ..services import audit, mailer
 from ..db import get_db
 from ..models import User
+from ..permissions import ALL_PERMISSIONS, DEFAULT_ROLE
 from ..security import (RESET_MINUTES, check_login_allowed, client_ip, current_user, forgot_limiter, hash_password,
                         make_reset_token, make_token, record_fail, register_limiter, reset_token_user, verify_password)
+from ..services.roles import role_by_code
 from .users import EMAIL_RE
 
 router = APIRouter(prefix="/auth")
@@ -43,11 +45,17 @@ def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
     if not user.is_active:
         audit.note(request, "Tài khoản đã bị khóa")
         raise HTTPException(401, "Tài khoản đã bị khóa, hãy liên hệ quản trị viên")
-    return {"token": make_token(user), "email": user.email, "role": user.role, "full_name": user.full_name}
+    return {"token": make_token(user), "email": user.email, "full_name": user.full_name, **role_info(user)}
+
+
+def role_info(user: User) -> dict:
+    """Mã, tên vai trò và quyền thực tế; trang quản trị dựa vào permissions để hiện menu và nút."""
+    have = user.role.permission_set
+    return {"role": user.role.code, "role_name": user.role.name, "permissions": [p for p in ALL_PERMISSIONS if p in have]}
 
 
 def profile_dict(user: User) -> dict:
-    return {"email": user.email, "role": user.role, "full_name": user.full_name, "phone": user.phone or "",
+    return {"email": user.email, **role_info(user), "full_name": user.full_name, "phone": user.phone or "",
             "position": user.position or "", "created_at": user.created_at.isoformat() if user.created_at else None}
 
 
@@ -167,12 +175,14 @@ def register(body: RegisterIn, request: Request, bg: BackgroundTasks, db: Sessio
     audit.note(request, f"{email} ({name}){': ' + note if note else ''}", email=email)
     if db.scalars(select(User).where(User.email == email)).first():
         return ok  # không tiết lộ email đã có tài khoản
-    u = User(email=email, full_name=name, role="contributor", is_active=False, pending=True, password_hash=hash_password(body.password))
+    role = role_by_code(db, DEFAULT_ROLE)
+    u = User(email=email, full_name=name, role=role, is_active=False, pending=True, password_hash=hash_password(body.password))
     db.add(u)
     db.flush()
-    admins = db.scalars(select(User).where(User.role == "admin", User.is_active.is_(True))).all()
+    # báo cho những người duyệt được tài khoản (quản trị viên và vai trò có quyền Quản lý người dùng)
+    admins = [a for a in db.scalars(select(User).where(User.is_active.is_(True))) if a.can("users.manage")]
     text, page = mailer.render(db, "Có tài khoản mới chờ duyệt", [
-        f"{name} ({email}) vừa đăng ký tài khoản cộng tác viên trên trang quản trị Đặc san.",
+        f"{name} ({email}) vừa đăng ký tài khoản trên trang quản trị Đặc san (vai trò mặc định: {role.name}).",
         *([f"Ghi chú của người đăng ký: {note}"] if note else []),
         "Vào mục Người dùng, kiểm tra thông tin rồi đánh dấu “Đang hoạt động” để duyệt (có thể đổi vai trò), hoặc xóa nếu không hợp lệ.",
     ], ("Mở trang quản trị", mailer.site_url("/admin")))

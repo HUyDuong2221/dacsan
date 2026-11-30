@@ -1,4 +1,4 @@
-"""Xem nhật ký hoạt động (chỉ quản trị viên). Việc ghi nhật ký nằm ở services/audit.py."""
+"""Xem nhật ký hoạt động (quyền "audit.view"). Việc ghi nhật ký nằm ở services/audit.py."""
 from datetime import date, datetime, time, timedelta
 
 from fastapi import APIRouter, Depends
@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..models import AuditLog
-from ..security import ADMIN, require_roles
+from ..security import require
 from ..services import audit
 
 router = APIRouter()
@@ -23,7 +23,7 @@ def _audit_dict(a: AuditLog) -> dict:
     }
 
 
-@router.get("/audit-logs/options", dependencies=[Depends(require_roles(*ADMIN))])
+@router.get("/audit-logs/options", dependencies=[Depends(require("audit.view"))])
 def audit_options(db: Session = Depends(get_db)):
     users = db.execute(select(AuditLog.user_email).where(AuditLog.user_email != "").distinct()).scalars().all()
     return {
@@ -33,7 +33,7 @@ def audit_options(db: Session = Depends(get_db)):
     }
 
 
-@router.get("/audit-logs", dependencies=[Depends(require_roles(*ADMIN))])
+@router.get("/audit-logs", dependencies=[Depends(require("audit.view"))])
 def audit_logs(entity: str = "", action: str = "", user: str = "", q: str = "", date_from: date | None = None,
                date_to: date | None = None, limit: int = 50, offset: int = 0, db: Session = Depends(get_db)):
     """Nhật ký hoạt động, mới nhất trước. Lọc theo đối tượng, thao tác, email người dùng, từ khóa, khoảng ngày."""

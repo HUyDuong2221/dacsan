@@ -2,7 +2,7 @@
 
 Tệp PDF tải lên chỉ để xử lý nên nằm trong PRIVATE_DIR (không công khai), gắn với người tải lên và tự xóa sau 24 giờ.
 Các endpoint này không ghi vào cơ sở dữ liệu: bản nháp chỉ được lưu thành bài viết (bảng posts) khi biên tập viên xác nhận,
-qua POST /posts. Chỉ biên tập viên trở lên dùng được vì bài lưu xong có thể được công bố ra website.
+qua POST /posts. Cần quyền "posts.manage" vì bài lưu xong có thể được công bố ra website.
 Ảnh cắt từ PDF được lưu vào MEDIA_DIR (công khai, như mọi ảnh bài viết) và đi qua máy quét mã độc.
 """
 import os
@@ -17,7 +17,7 @@ from pydantic import BaseModel
 
 from ..config import settings
 from ..models import User
-from ..security import EDIT, require_roles
+from ..security import require
 from ..services import audit, scanner
 from ..services.pdf_article import extract_article
 
@@ -49,7 +49,7 @@ def _purge() -> None:
 
 
 @router.post("/upload")
-async def upload(file: UploadFile, request: Request, user: User = Depends(require_roles(*EDIT))):
+async def upload(file: UploadFile, request: Request, user: User = Depends(require("posts.manage"))):
     name = file.filename or "tep.pdf"
     if os.path.splitext(name)[1].lower() != ".pdf":
         raise HTTPException(415, "Chỉ nhận tệp PDF")
@@ -92,7 +92,7 @@ async def upload(file: UploadFile, request: Request, user: User = Depends(requir
 
 
 @router.get("/{token}/page/{n}")
-def page_image(token: str, n: int, user: User = Depends(require_roles(*EDIT))):
+def page_image(token: str, n: int, user: User = Depends(require("posts.manage"))):
     """Ảnh thu nhỏ của một trang, để người dùng chọn đúng dải trang."""
     path = _path(user, token)
     with fitz.open(path) as doc:
@@ -109,7 +109,7 @@ class ExtractIn(BaseModel):
 
 
 @router.post("/{token}/extract")
-def extract(token: str, body: ExtractIn, request: Request, user: User = Depends(require_roles(*EDIT))):
+def extract(token: str, body: ExtractIn, request: Request, user: User = Depends(require("posts.manage"))):
     path = _path(user, token)
     try:
         res = extract_article(path, body.page_from, body.page_to, images_dir=settings.media_dir if body.images else None)
@@ -123,7 +123,7 @@ def extract(token: str, body: ExtractIn, request: Request, user: User = Depends(
 
 
 @router.delete("/{token}", status_code=204)
-def remove(token: str, request: Request, user: User = Depends(require_roles(*EDIT))):
+def remove(token: str, request: Request, user: User = Depends(require("posts.manage"))):
     path = _path(user, token)
     os.remove(path)
     audit.note(request, "Xóa tệp PDF tạm")

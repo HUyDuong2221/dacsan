@@ -1,4 +1,4 @@
-"""Sao lưu (chỉ quản trị viên).
+"""Sao lưu (quyền "backups.manage").
 
 Container `backup` (thư mục backup/ ở gốc dự án) tạo bản sao lưu vào volume backups (mount ở BACKUP_DIR):
 mỗi bản là một tệp dacsan-YYYYmmdd-HHMMSS.tar.gz gồm db.dump (pg_dump -Fc), media/, private/; trạng thái lần chạy
@@ -21,7 +21,7 @@ from pydantic import BaseModel
 from ..services import audit, restore, scanner
 from ..config import settings
 from ..models import User
-from ..security import require_roles, restore_limiter, verify_password
+from ..security import require, restore_limiter, verify_password
 
 router = APIRouter(prefix="/backups")
 public_router = APIRouter()
@@ -64,7 +64,7 @@ def maintenance_state():
     return {"active": bool(kind), "kind": kind, "restore": restore.last_result()}
 
 
-@router.get("", dependencies=[Depends(require_roles("admin"))])
+@router.get("", dependencies=[Depends(require("backups.manage"))])
 def list_backups():
     files = _files()
     enabled = os.path.isdir(_dir())
@@ -79,7 +79,7 @@ def list_backups():
     }
 
 
-@router.post("/run", dependencies=[Depends(require_roles("admin"))])
+@router.post("/run", dependencies=[Depends(require("backups.manage"))])
 def run_backup(request: Request):
     if not os.path.isdir(_dir()):
         raise HTTPException(409, "Chưa gắn thư mục sao lưu (volume backups) cho backend")
@@ -90,7 +90,7 @@ def run_backup(request: Request):
 
 
 @router.post("/{name}/download-link")
-def download_link(name: str, request: Request, user: User = Depends(require_roles("admin"))):
+def download_link(name: str, request: Request, user: User = Depends(require("backups.manage"))):
     if not NAME_RE.match(name) or not os.path.isfile(os.path.join(_dir(), name)):
         raise HTTPException(404, "Không tìm thấy bản sao lưu")
     exp = datetime.now(timezone.utc) + timedelta(minutes=LINK_MINUTES)
@@ -105,7 +105,7 @@ class RestoreIn(BaseModel):
 
 
 @router.post("/{name}/restore")
-def request_restore(name: str, body: RestoreIn, request: Request, user: User = Depends(require_roles("admin"))):
+def request_restore(name: str, body: RestoreIn, request: Request, user: User = Depends(require("backups.manage"))):
     """Yêu cầu đưa toàn bộ dữ liệu về một bản sao lưu. Phải nhập lại mật khẩu và gõ chữ xác nhận."""
     if not NAME_RE.match(name) or not os.path.isfile(os.path.join(_dir(), name)):
         raise HTTPException(404, "Không tìm thấy bản sao lưu")

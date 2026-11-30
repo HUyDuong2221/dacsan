@@ -2,6 +2,7 @@
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import { adm } from './ResourceManager';
 import Portal from '../ui/Portal';
+import type { Can } from './resources';
 
 // Thứ tự xử lý: Mới nhận → Đang xét duyệt → Phân công phản biện → Chấp nhận / Yêu cầu sửa / Từ chối → Đã nhận đăng
 const STATUS: Record<string, { label: string; color: string }> = {
@@ -44,7 +45,8 @@ function inDays(n: number) {
   return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
 }
 
-export default function SubmissionsManager({ token, role, onAuthError }: { token: string; role: string; onAuthError: () => void }) {
+export default function SubmissionsManager({ token, can, onAuthError }: { token: string; can: Can; onAuthError: () => void }) {
+  const canDecide = can('submissions.decide');
   const [rows, setRows] = useState<any[]>([]);
   const [filter, setFilter] = useState('');
   const [sel, setSel] = useState<any | null>(null);
@@ -178,11 +180,13 @@ export default function SubmissionsManager({ token, role, onAuthError }: { token
               <div className="row sub-status" style={{ marginBottom: 16 }}>
                 <span className="muted">Trạng thái:</span>
                 <span className="sub-badge" style={{ color: STATUS[sel.status]?.color, borderColor: STATUS[sel.status]?.color }}>{sel.status_label}</span>
-                <button className="btn sm" style={{ marginLeft: 'auto' }} disabled={!nexts.length}
-                  title={nexts.length ? '' : 'Bài đã ở trạng thái cuối'}
-                  onClick={() => { setErr(''); setDec({ status: nexts[0]?.value || '', note: '' }); }}>
-                  Quyết định biên tập
-                </button>
+                {canDecide && (
+                  <button className="btn sm" style={{ marginLeft: 'auto' }} disabled={!nexts.length}
+                    title={nexts.length ? '' : 'Bài đã ở trạng thái cuối'}
+                    onClick={() => { setErr(''); setDec({ status: nexts[0]?.value || '', note: '' }); }}>
+                    Quyết định biên tập
+                  </button>
+                )}
               </div>
 
               <div className="sub-tabs" role="tablist">
@@ -225,27 +229,27 @@ export default function SubmissionsManager({ token, role, onAuthError }: { token
                             <b>Bài đã nhận đăng nhưng chưa có trong mục lục.</b>
                             <div className="muted">Tạo sẵn một dòng mục lục (tiêu đề, tác giả, chuyên mục) trong một số chưa công bố.</div>
                           </div>
-                          <button className="btn sm" onClick={openToc}>Đưa vào mục lục</button>
+                          {canDecide && <button className="btn sm" onClick={openToc}>Đưa vào mục lục</button>}
                         </>
                       )}
                     </div>
                   )}
                   <div className="form" style={{ gridTemplateColumns: '1fr', padding: 16 }}>
                     <label>Phản hồi gửi tác giả <small className="muted">(tác giả thấy khi tra cứu bằng mã; hệ thống chưa tự gửi email)</small>
-                      <textarea className="input" rows={3} value={sel.note_public || ''} onChange={(e) => setSel({ ...sel, note_public: e.target.value })} />
+                      <textarea className="input" rows={3} readOnly={!canDecide} value={sel.note_public || ''} onChange={(e) => setSel({ ...sel, note_public: e.target.value })} />
                     </label>
                     <label>Ghi chú nội bộ <small className="muted">(chỉ ban biên tập thấy)</small>
-                      <textarea className="input" rows={3} value={sel.note_internal || ''} onChange={(e) => setSel({ ...sel, note_internal: e.target.value })} />
+                      <textarea className="input" rows={3} readOnly={!canDecide} value={sel.note_internal || ''} onChange={(e) => setSel({ ...sel, note_internal: e.target.value })} />
                     </label>
                   </div>
                   <div className="row">
-                    <button className="btn" onClick={save}>Lưu</button>
-                    <button className="btn ghost" onClick={() => setSel(null)}>Hủy</button>
-                    {role === 'admin' && <button className="btn danger" style={{ marginLeft: 'auto' }} onClick={() => remove(sel)}>Xóa bài gửi</button>}
+                    {canDecide && <button className="btn" onClick={save}>Lưu</button>}
+                    <button className="btn ghost" onClick={() => setSel(null)}>{canDecide ? 'Hủy' : 'Đóng'}</button>
+                    {can('submissions.delete') && <button className="btn danger" style={{ marginLeft: 'auto' }} onClick={() => remove(sel)}>Xóa bài gửi</button>}
                   </div>
                 </>
               )}
-              {tab === 'reviews' && <ReviewsTab key={`r${ver}`} sub={sel} token={token} fail={fail} onChanged={refreshSel} />}
+              {tab === 'reviews' && <ReviewsTab key={`r${ver}`} sub={sel} token={token} canReview={can('submissions.review')} fail={fail} onChanged={refreshSel} />}
               {tab === 'history' && <HistoryTab key={`h${ver}`} sid={sel.id} token={token} fail={fail} />}
             </div>
 
@@ -322,7 +326,7 @@ export default function SubmissionsManager({ token, role, onAuthError }: { token
   );
 }
 
-function ReviewsTab({ sub, token, fail, onChanged }: { sub: any; token: string; fail: Fail; onChanged: () => void }) {
+function ReviewsTab({ sub, token, canReview, fail, onChanged }: { sub: any; token: string; canReview: boolean; fail: Fail; onChanged: () => void }) {
   const [list, setList] = useState<any[] | null>(null);
   const [form, setForm] = useState<{ reviewer_name: string; reviewer_email: string; due_date: string } | null>(null);
   const [link, setLink] = useState<{ name: string; url: string } | null>(null);
@@ -372,7 +376,7 @@ function ReviewsTab({ sub, token, fail, onChanged }: { sub: any; token: string; 
     <div>
       <div className="row" style={{ marginBottom: 14 }}>
         <span className="muted">{list ? `${list.length} phản biện viên` : 'Đang tải…'}</span>
-        {!form && (
+        {canReview && !form && (
           <button className="btn sm" style={{ marginLeft: 'auto' }} disabled={!canAssign}
             title={canAssign ? '' : 'Chỉ phân công khi bài đang Mới nhận, Đang xét duyệt hoặc Phân công phản biện'}
             onClick={() => { setLink(null); setForm({ reviewer_name: '', reviewer_email: '', due_date: inDays(21) }); }}>
@@ -430,8 +434,8 @@ function ReviewsTab({ sub, token, fail, onChanged }: { sub: any; token: string; 
                         {r.status === 'submitted' && (
                           <button className="btn ghost sm" aria-expanded={open === r.id} onClick={() => setOpen(open === r.id ? null : r.id)}>{open === r.id ? 'Ẩn phiếu' : 'Xem phiếu'}</button>
                         )}
-                        {isOpen(r) && <button className="btn ghost sm" onClick={() => remind(r)}>Nhắc hạn</button>}
-                        {isOpen(r) && <button className="btn ghost sm" onClick={() => relink(r)}>Liên kết mới</button>}
+                        {canReview && isOpen(r) && <button className="btn ghost sm" onClick={() => remind(r)}>Nhắc hạn</button>}
+                        {canReview && isOpen(r) && <button className="btn ghost sm" onClick={() => relink(r)}>Liên kết mới</button>}
                       </div>
                     </td>
                   </tr>

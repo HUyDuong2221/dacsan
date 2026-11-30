@@ -7,8 +7,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..models import Field, Issue, TocEntry
-from ..security import EDIT, require_roles
+from ..models import Field, Issue, TocEntry, User
+from ..security import require
 from ..services import audit
 from ..services.util import clean_text, slugify
 from .media import media_path
@@ -43,7 +43,7 @@ def _issue_pdf_path(db: Session, issue_id: int) -> tuple[Issue, str]:
     return issue, path
 
 
-@router.post("/issues/{issue_id}/toc/preview", dependencies=[Depends(require_roles(*EDIT))])
+@router.post("/issues/{issue_id}/toc/preview", dependencies=[Depends(require("issues.manage"))])
 def toc_preview(issue_id: int, db: Session = Depends(get_db)):
     from ..services.toc import extract_toc
 
@@ -54,12 +54,17 @@ def toc_preview(issue_id: int, db: Session = Depends(get_db)):
         raise HTTPException(422, str(e))
 
 
-@router.post("/issues/{issue_id}/toc/import", dependencies=[Depends(require_roles(*EDIT))])
-def toc_import(issue_id: int, body: TocImportIn, request: Request, db: Session = Depends(get_db)):
+@router.post("/issues/{issue_id}/toc/import")
+def toc_import(issue_id: int, body: TocImportIn, request: Request, db: Session = Depends(get_db),
+               user: User = Depends(require("issues.manage"))):
     """Tạo các dòng mục lục của số từ danh sách đã được biên tập viên xác nhận. Gọi lại không tạo trùng."""
     issue = db.get(Issue, issue_id)
     if not issue:
         raise HTTPException(404, "Không tìm thấy số đặc san")
+    if issue.published and not user.can("issues.publish"):
+        raise HTTPException(403, "Số này đã công bố, bạn không có quyền sửa mục lục của số đã công bố")
+    if body.replace and not user.can("issues.delete"):
+        raise HTTPException(403, "Thay toàn bộ mục lục cần quyền Xóa số đặc san")
     if not 1 <= len(body.items) <= 500:
         raise HTTPException(422, "Số mục không hợp lệ")
 

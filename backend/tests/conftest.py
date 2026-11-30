@@ -23,6 +23,7 @@ from app.main import app  # noqa: E402
 from app.models import Base, User  # noqa: E402
 from app.security import hash_password, reset_fails  # noqa: E402
 from app.seed import seed  # noqa: E402
+from app.services.roles import ensure_roles, role_by_code  # noqa: E402
 
 
 def _unaccent(s):
@@ -42,7 +43,8 @@ def _reg(conn, _):
 def client():
     Base.metadata.create_all(engine)
     with SessionLocal() as db:
-        db.add(User(email="admin@test.vn", password_hash=hash_password("secret-pass")))
+        ensure_roles(db)
+        db.add(User(email="admin@test.vn", password_hash=hash_password("secret-pass"), role=role_by_code(db, "admin")))
         db.commit()
         seed(db)
     return TestClient(app)

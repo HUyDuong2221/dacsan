@@ -16,7 +16,7 @@ function fmtDT(iso?: string | null) {
   return `${p(t.getDate())}/${p(t.getMonth() + 1)}/${t.getFullYear()} ${p(t.getHours())}:${p(t.getMinutes())}:${p(t.getSeconds())}`;
 }
 
-/** Nhật ký hoạt động (chỉ quản trị viên): ai làm gì, lúc nào, trên đối tượng nào. */
+/** Nhật ký hoạt động (quyền "audit.view"): ai làm gì, lúc nào, trên đối tượng nào. */
 export default function AuditLogView({ token, onAuthError }: { token: string; onAuthError: () => void }) {
   const [f, setF] = useState<Filters>(EMPTY);
   const [applied, setApplied] = useState<Filters>(EMPTY);

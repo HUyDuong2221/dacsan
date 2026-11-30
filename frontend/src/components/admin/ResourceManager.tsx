@@ -19,6 +19,7 @@ export type FieldDef = {
   def?: any; // giá trị mặc định khi thêm mới
   listOnly?: boolean; // chỉ hiện ở bảng, không có trong form (giá trị do máy chủ tính)
   confirmTrue?: (row: any) => string | null; // type 'bool': hỏi xác nhận khi chuyển sang đánh dấu (null = không hỏi)
+  locked?: boolean; // type 'bool': người dùng không có quyền đổi ô này (hiện nhưng khóa)
 };
 export type ResourceDef = { key: string; title: string; fields: FieldDef[]; readonly?: boolean; noDelete?: boolean; addLabel?: string; editLabel?: string; hideId?: boolean };
 
@@ -173,7 +174,7 @@ export default function ResourceManager({ res, token, onAuthError, rowExtra, for
               ) : f.type === 'textarea' ? (
                 <textarea className="input" rows={f.key === 'body' ? 18 : 4} value={edit[f.key] ?? ''} onChange={(e) => setEdit({ ...edit, [f.key]: e.target.value })} />
               ) : f.type === 'bool' ? (
-                <input type="checkbox" checked={!!edit[f.key]} onChange={(e) => setEdit({ ...edit, [f.key]: e.target.checked })} style={{ width: 20, height: 20 }} />
+                <input type="checkbox" checked={!!edit[f.key]} disabled={f.locked} onChange={(e) => setEdit({ ...edit, [f.key]: e.target.checked })} style={{ width: 20, height: 20 }} />
               ) : f.type === 'select' || f.optionsFrom ? (
                 <SelectInput required={f.required} value={edit[f.key]} options={f.options || opts[f.key]} onChange={(v) => setEdit({ ...edit, [f.key]: v })} />
               ) : f.type === 'image' ? (
@@ -210,6 +211,7 @@ export default function ResourceManager({ res, token, onAuthError, rowExtra, for
                   value={edit[f.key] ?? ''} onChange={(e) => setEdit({ ...edit, [f.key]: e.target.value })} />
               )}
               {f.hint && <small className="muted">{typeof f.hint === 'function' ? f.hint(edit) : f.hint}</small>}
+              {f.locked && <small className="muted">Vai trò của bạn không có quyền đổi ô này.</small>}
             </FieldWrap>
           ))}
           <div className="full row">
@@ -230,7 +232,7 @@ export default function ResourceManager({ res, token, onAuthError, rowExtra, for
                   <td key={f.key} className={f.type === 'bool' ? 't-chk' : ''}>
                     {f.type === 'bool' ? (
                       res.readonly ? (r[f.key] ? <span className="pill">Có</span> : '') : (
-                        <input type="checkbox" checked={!!r[f.key]} aria-label={`${f.listLabel || f.label}: ${r[listFields[0]?.key] ?? r.id}`}
+                        <input type="checkbox" checked={!!r[f.key]} disabled={f.locked} aria-label={`${f.listLabel || f.label}: ${r[listFields[0]?.key] ?? r.id}`}
                           onChange={(e) => toggle(r, f.key, e.target.checked)} />
                       )
                     ) : f.type === 'image' ? (

@@ -1,7 +1,7 @@
 """Gửi bài cho Đặc san: biểu mẫu công khai + tra cứu tiến độ + xử lý của ban biên tập.
 
 Bản thảo lưu ở private_dir (không nằm trong /media nên không truy cập công khai),
-chỉ quản trị viên/biên tập viên tải được qua API có đăng nhập.
+chỉ người có quyền xem bài gửi tải được qua API có đăng nhập.
 """
 import os
 import re
@@ -18,11 +18,12 @@ from ..config import settings
 from ..db import get_db
 from ..models import (SUBMISSION_STATUSES, SUBMISSION_TRANSITIONS, Field, Issue, Submission, SubmissionHistory,
                       TocEntry, User)
-from ..security import client_ip, current_user, require_roles, submit_limiter, track_limiter
+from ..security import client_ip, require, submit_limiter, track_limiter
 from ..services.util import slugify
 
 public_router = APIRouter()
-admin_router = APIRouter(prefix="/submissions", dependencies=[Depends(require_roles("admin", "editor"))])
+admin_router = APIRouter(prefix="/submissions", dependencies=[Depends(require("submissions.view"))])
+DECIDE = Depends(require("submissions.decide"))
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 ALLOWED_EXT = {".doc", ".docx", ".pdf", ".odt"}
@@ -163,7 +164,7 @@ class SubUpdate(BaseModel):
     note_internal: str | None = None
 
 
-@admin_router.put("/{sid}")
+@admin_router.put("/{sid}", dependencies=[DECIDE])
 def update_submission(sid: int, body: SubUpdate, db: Session = Depends(get_db)):
     s = db.get(Submission, sid)
     if not s:
@@ -185,7 +186,7 @@ class DecisionIn(BaseModel):
 
 
 @admin_router.post("/{sid}/decision")
-def decide(sid: int, body: DecisionIn, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def decide(sid: int, body: DecisionIn, db: Session = Depends(get_db), user: User = DECIDE):
     """Quyết định biên tập: chuyển trạng thái theo SUBMISSION_TRANSITIONS, bắt buộc ghi chú, ghi lịch sử."""
     s = db.get(Submission, sid)
     if not s:
@@ -210,7 +211,7 @@ class TocEntryIn(BaseModel):
 
 
 @admin_router.post("/{sid}/toc-entry", status_code=201)
-def add_to_toc(sid: int, body: TocEntryIn, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def add_to_toc(sid: int, body: TocEntryIn, db: Session = Depends(get_db), user: User = DECIDE):
     """Đưa bài Đã nhận đăng vào mục lục của một số CHƯA công bố: tạo sẵn dòng mục lục (tiêu đề, tác giả, chuyên mục),
     lưu liên kết và ghi lịch sử. Số trang, tóm tắt, toàn văn nhập tiếp ở mục lục của số."""
     s = db.get(Submission, sid)
@@ -270,7 +271,7 @@ def download_file(sid: int, db: Session = Depends(get_db)):
     return FileResponse(path, filename=s.file_name)
 
 
-@admin_router.delete("/{sid}", status_code=204, dependencies=[Depends(require_roles("admin"))])
+@admin_router.delete("/{sid}", status_code=204, dependencies=[Depends(require("submissions.delete"))])
 def delete_submission(sid: int, db: Session = Depends(get_db)):
     s = db.get(Submission, sid)
     if not s:

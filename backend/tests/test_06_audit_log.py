@@ -45,7 +45,7 @@ def test_audit_log_admin_only(client, auth):
     assert client.get(f"{A}/audit-logs", headers=he).status_code == 403
     assert client.get(f"{A}/audit-logs").status_code == 401
     row = _audit(client, auth, entity="users", action="create")["items"][0]
-    assert row["summary"] == "bt4@t.vn (editor)"
+    assert row["summary"] == "bt4@t.vn (Biên tập viên)"
     uid = next(u["id"] for u in client.get(f"{A}/users", headers=auth).json() if u["email"] == "bt4@t.vn")
     client.delete(f"{A}/users/{uid}", headers=auth)
     assert _audit(client, auth, entity="users", action="delete")["items"][0]["summary"] == "bt4@t.vn"

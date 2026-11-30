@@ -5,7 +5,7 @@ Dành cho biên tập viên. Mọi thao tác thực hiện tại trang quản tr
 ## 1. Đăng nhập
 
 1. Mở `/admin`, nhập email và mật khẩu do quản trị viên cấp.
-2. Đăng nhập xong, menu bên trái có các nhóm: **Nội dung** (Số đặc san, Bài viết, Bài gửi, Chuyên mục, Trang nội dung), **Truyền thông** (Hoạt động, Loại hoạt động), **Báo cáo** (Thống kê) và **Hệ thống** (Giao diện, Người dùng, Cấu hình site, Đăng ký email, Hộp thư đi, Sao lưu và bảo mật tệp, Nhật ký hoạt động). Mỗi người chỉ thấy các mục đúng với vai trò của mình (xem mục 8).
+2. Đăng nhập xong, menu bên trái có các nhóm: **Nội dung** (Số đặc san, Bài viết, Bài gửi, Chuyên mục, Trang nội dung), **Truyền thông** (Hoạt động, Loại hoạt động), **Báo cáo** (Thống kê) và **Hệ thống** (Giao diện; Người dùng › Danh sách người dùng, Quản lý vai trò; Email › Đăng ký email, Hộp thư đi; Sao lưu và bảo mật tệp; Nhật ký hoạt động). Mỗi người chỉ thấy các mục đúng với vai trò của mình (xem mục 8).
 3. Hết phiên (khoảng 12 giờ) hoặc đăng nhập sai nhiều lần sẽ bị yêu cầu thử lại sau. Dùng nút **Đăng xuất** khi xong việc.
 4. **Quên mật khẩu?** ở màn hình đăng nhập: nhập email, hệ thống gửi liên kết đặt mật khẩu mới (hiệu lực 60 phút, dùng một lần).
 5. **Đăng ký tài khoản** ở màn hình đăng nhập: cộng tác viên tự đăng ký (họ tên, email, mật khẩu, đơn vị). Tài khoản ở trạng thái *Chờ duyệt* cho tới khi quản trị viên duyệt (xem mục 8); khi được duyệt, người đăng ký nhận email báo.
@@ -106,10 +106,10 @@ Tệp được phép tải lên: jpg, jpeg, png, webp, pdf, doc, docx, xls, xlsx
 ## 4. Các nội dung khác
 
 - **Hoạt động** (trang chủ, khối "Tin hoạt động", và trang Tin hoạt động): tiêu đề, loại, ngày, nội dung (có *Nhập từ Word*), tệp đính kèm, liên kết tới bài gốc. Bỏ đánh dấu *Hiển thị* để ẩn.
-- **Cấu hình site**: nội dung chân trang. Khóa gồm `org_name`, `issn`, `contact`, `license`, `copyright`, `publisher` (chịu trách nhiệm xuất bản), `editors` (biên tập; mỗi dòng một tên). Sửa giá trị, không đổi tên khóa.
-- **Đăng ký email**: danh sách người đăng ký nhận tin. Người đăng ký phải bấm liên kết trong email xác nhận (cột *Đã xác nhận*); chỉ người đã xác nhận mới nhận thư báo số mới. Mỗi thư có liên kết để người nhận tự hủy đăng ký.
-- **Thư báo số mới (tự động)**: khi một số được đánh dấu **Công bố trên website** lần đầu, hệ thống tự gửi mỗi người đã xác nhận đăng ký nhận tin một thư báo số mới (tên số, giới thiệu, danh sách bài, liên kết đọc). Trước khi công bố, trang quản trị hỏi xác nhận. Mỗi số chỉ gửi một lần: sửa số, hoặc bỏ công bố rồi công bố lại, không gửi thêm. Vì vậy nên nhập xong mục lục rồi mới công bố. Kết quả gửi xem ở **Hộp thư đi**.
-- **Hộp thư đi** (quản trị viên): mọi email hệ thống gửi (đặt lại mật khẩu, báo đăng ký tài khoản, duyệt tài khoản, xác nhận nhận tin, thư báo số mới), kèm trạng thái *Đã gửi / Gửi lỗi / Chưa cấu hình SMTP*, nội dung thư, nút **Gửi lại** và ô **Gửi thư thử**. Chưa cấu hình máy chủ gửi thư (SMTP) thì thư vẫn được lưu ở đây để xem và gửi tay.
+- **Giao diện › Thông tin website** (quyền *Giao diện*): sửa chữ ở đầu trang và chân trang: tên cơ quan chủ quản, mã ISSN, người chịu trách nhiệm xuất bản, biên tập (mỗi người một dòng), địa chỉ liên hệ, giấy phép, ghi chú bản quyền và lời giới thiệu ở trang chủ. Sửa trong ô, xem trước chân trang ở cuối trang rồi bấm **Lưu thay đổi** (hoặc **Hoàn tác** nếu gõ nhầm). Ô để trống thì phần đó không hiện.
+- **Email › Đăng ký email**: danh sách người đăng ký nhận tin. Người đăng ký phải bấm liên kết trong email xác nhận (cột *Đã xác nhận*); chỉ người đã xác nhận mới nhận thư báo số mới. Mỗi thư có liên kết để người nhận tự hủy đăng ký.
+- **Thư báo số mới (tự động)**: khi một số được đánh dấu **Công bố trên website** lần đầu, hệ thống tự gửi mỗi người đã xác nhận đăng ký nhận tin một thư báo số mới (tên số, giới thiệu, danh sách bài, liên kết đọc). Trước khi công bố, trang quản trị hỏi xác nhận. Mỗi số chỉ gửi một lần: sửa số, hoặc bỏ công bố rồi công bố lại, không gửi thêm. Vì vậy nên nhập xong mục lục rồi mới công bố. Kết quả gửi xem ở **Email › Hộp thư đi**.
+- **Email › Hộp thư đi** (quản trị viên): mọi email hệ thống gửi (đặt lại mật khẩu, báo đăng ký tài khoản, duyệt tài khoản, xác nhận nhận tin, thư báo số mới), kèm trạng thái *Đã gửi / Gửi lỗi / Chưa cấu hình SMTP*, nội dung thư, nút **Gửi lại** và ô **Gửi thư thử**. Chưa cấu hình máy chủ gửi thư (SMTP) thì thư vẫn được lưu ở đây để xem và gửi tay.
 - **Trang nội dung** (quản trị viên, biên tập viên): các trang Giới thiệu, Ban biên tập, Hỏi đáp… hiện tại `/trang/<đường dẫn>` và ở cột "Thông tin" dưới chân trang. Soạn bằng ô nội dung (có *Nhập từ Word*); Hỏi đáp nên để mỗi câu hỏi là một Đề mục. Bỏ đánh dấu *Hiển thị* để ẩn trang.
 - **Giao diện › Banner trang chủ** (quản trị viên):
   - *Danh sách banner*: mỗi banner có ảnh, **vị trí** (đầu trang, dưới Tiêu điểm, trên Chuyên mục, trên Tin hoạt động, trên Kho lưu trữ, cuối trang), thứ tự, liên kết khi bấm (tùy chọn), mô tả ảnh. Các banner **cùng vị trí tự chạy thành slider** (có nút ‹ ›, vuốt được trên điện thoại, tự dừng khi rê chuột vào); một banner thì hiện ảnh tĩnh. Bỏ đánh dấu *Hiển thị* để ẩn tạm.
@@ -154,20 +154,34 @@ Tệp được phép tải lên: jpg, jpeg, png, webp, pdf, doc, docx, xls, xlsx
 
 ## 8. Người dùng và phân quyền (dành cho quản trị viên)
 
-Thẻ **Người dùng** → **Thêm người dùng**: nhập email đăng nhập, họ tên, vai trò và mật khẩu (tối thiểu 8 ký tự), rồi gửi thông tin đăng nhập cho người đó. Người dùng tự đổi mật khẩu bằng nút **Đổi mật khẩu** ở đầu trang quản trị.
+Menu **Người dùng › Danh sách người dùng** → **Thêm người dùng**: nhập email đăng nhập, họ tên, vai trò và mật khẩu (tối thiểu 8 ký tự), rồi gửi thông tin đăng nhập cho người đó. Người dùng tự đổi mật khẩu bằng nút **Đổi mật khẩu** ở đầu trang quản trị.
 
-| Vai trò | Được làm gì |
+Mỗi người dùng giữ **một vai trò**; vai trò quyết định người đó thấy mục nào trong menu và được làm gì. Hệ thống có sẵn ba vai trò:
+
+| Vai trò | Được làm gì (thiết lập ban đầu) |
 |---|---|
 | **Quản trị viên** | Toàn quyền: gồm quản lý người dùng, cấu hình site, danh sách đăng ký email, xóa bài gửi |
 | **Biên tập viên** | Số đặc san (tạo, sửa, **công bố**, xóa), mục lục, chuyên mục, hoạt động, bài viết, tạo mục lục từ PDF, **xử lý bài gửi** |
 | **Cộng tác viên** | Chỉ **nhập/sửa mục lục và toàn văn của số chưa công bố**. Không công bố số, không tạo/xóa số, không xóa dòng mục lục, không xem bài gửi |
+
+### Quản lý vai trò
+
+Menu **Người dùng › Quản lý vai trò** liệt kê các vai trò, số chức năng và số người đang giữ.
+
+- **Thêm vai trò**: bấm **+ Thêm vai trò**, đặt tên (ví dụ *Người duyệt bài*), đánh dấu các chức năng được dùng rồi **Lưu vai trò**. Sau đó vào **Danh sách người dùng** để gán vai trò này cho từng người.
+- Một số chức năng cần chức năng khác đi kèm (ví dụ *Công bố bài viết* cần *Đăng bài*): hệ thống tự đánh dấu giúp.
+- **Số đặc san và mục lục** chung một nhóm: *Tạo, sửa số đặc san* gồm luôn tạo, sửa mục lục, toàn văn và tạo mục lục từ PDF; *Xóa số đặc san* gồm xóa dòng mục lục; *Công bố* gồm sửa số và mục lục đã công bố. *Chỉ nhập, sửa mục lục và toàn văn* dành cho người không được tạo hay sửa số (cộng tác viên).
+- Muốn đăng nội dung ra website cần quyền **Công bố**. Người không có quyền này chỉ soạn được bản chưa công bố và không sửa được nội dung đã công bố.
+- Sửa vai trò có hiệu lực **ngay** với mọi người đang giữ vai trò đó (họ tải lại trang để thấy menu mới).
+- **Quản trị viên** luôn toàn quyền, không sửa hay xóa được. **Cộng tác viên** là vai trò của tài khoản tự đăng ký, sửa được nhưng không xóa được. Các vai trò khác chỉ xóa được khi không còn ai giữ.
+- Chức năng gắn nhãn **Nhạy cảm** (người dùng, vai trò, hộp thư đi, sao lưu) cho phép chi phối tài khoản hoặc toàn bộ dữ liệu: chỉ cấp cho người thật sự tin cậy. Người không phải quản trị viên chỉ cấp được những chức năng mình đang có, và không đụng được tới tài khoản quản trị.
 
 Quy trình gợi ý: cộng tác viên nhập mục lục và toàn văn khi số còn ở trạng thái chưa công bố, biên tập viên kiểm tra rồi đánh dấu **Công bố trên website**. Sau khi số đã công bố, cộng tác viên không sửa được nữa.
 
 - Đổi vai trò hoặc **khóa tài khoản** (bỏ đánh dấu *Đang hoạt động*) có hiệu lực **ngay lập tức**, kể cả khi người đó đang đăng nhập.
 - Quên mật khẩu: người dùng tự bấm **Quên mật khẩu?** ở màn hình đăng nhập (cần đã cấu hình email), hoặc quản trị viên mở **Sửa** người dùng và nhập mật khẩu mới (để trống ô mật khẩu = giữ nguyên).
 - **Duyệt tài khoản tự đăng ký**: số cạnh mục *Người dùng* là số tài khoản *Chờ duyệt* (quản trị viên cũng nhận email báo). Mở **Sửa**, kiểm tra thông tin, chọn vai trò, đánh dấu **Đang hoạt động** rồi Lưu: tài khoản được duyệt và người đăng ký nhận email. Không hợp lệ thì **Xóa**.
-- Hệ thống không cho tự xóa/tự hạ quyền/tự khóa mình, và luôn giữ ít nhất một quản trị viên đang hoạt động.
+- Hệ thống không cho tự xóa/tự đổi vai trò/tự khóa mình, và luôn giữ ít nhất một quản trị viên đang hoạt động.
 
 ## 9. Bài gửi từ tác giả
 

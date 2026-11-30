@@ -4,6 +4,7 @@ import ResourceManager, { ResourceDef } from './ResourceManager';
 import TocImport from './TocImport';
 import SectionsEditor from './SectionsEditor';
 import Portal from '../ui/Portal';
+import type { Can } from './resources';
 
 const TOC_RES: ResourceDef = {
   key: 'toc-entries',
@@ -25,10 +26,9 @@ const TOC_RES: ResourceDef = {
   ],
 };
 
-export default function IssueToc({ issue, token, onAuthError, role }: { issue: any; token: string; onAuthError: () => void; role: string }) {
+export default function IssueToc({ issue, token, onAuthError, can }: { issue: any; token: string; onAuthError: () => void; can: Can }) {
   const [open, setOpen] = useState(false);
   const [ver, setVer] = useState(0);
-  const canEdit = role === 'admin' || role === 'editor';
   return (
     <>
       <button className="btn ghost sm" onClick={() => setOpen(true)}>Mục lục</button>
@@ -43,16 +43,16 @@ export default function IssueToc({ issue, token, onAuthError, role }: { issue: a
                 <div className="serif" style={{ fontSize: 20, fontWeight: 700 }}>{issue.label} — {issue.theme}</div>
               </div>
               <div className="row">
-                {canEdit && <TocImport issue={issue} token={token} onAuthError={onAuthError} onDone={() => setVer((v) => v + 1)} />}
+                {can('issues.manage') && <TocImport issue={issue} canReplace={can('issues.delete')} token={token} onAuthError={onAuthError} onDone={() => setVer((v) => v + 1)} />}
                 <button className="btn ghost sm" onClick={() => setOpen(false)}>✕ Đóng</button>
               </div>
             </div>
             <div className="adm-main" style={{ padding: 22, overflow: 'auto' }}>
               <p className="muted" style={{ marginTop: 0 }}>
-                Mục lục hiện ra ngoài khi số đặc san được đánh dấu <b>Công bố trên website</b>.{!canEdit && <> Bạn là cộng tác viên: chỉ nhập/sửa được mục lục của số <b>chưa công bố</b>, không xóa được.</>} Dòng nào có <b>Toàn văn</b> thì người đọc đọc được trên web, không thì chỉ báo “có trong bản in”.
+                Mục lục hiện ra ngoài khi số đặc san được đánh dấu <b>Công bố trên website</b>.{!can('issues.publish') && <> Bạn chỉ nhập/sửa được mục lục của số <b>chưa công bố</b>.</>}{!can('issues.delete') && <> Bạn không có quyền xóa dòng mục lục.</>} Dòng nào có <b>Toàn văn</b> thì người đọc đọc được trên web, không thì chỉ báo “có trong bản in”.
               </p>
-              {canEdit && <SectionsEditor version={ver} issue={issue} token={token} onAuthError={onAuthError} onChanged={() => setVer((v) => v + 1)} />}
-              <ResourceManager key={ver} res={canEdit ? TOC_RES : { ...TOC_RES, noDelete: true }} token={token} onAuthError={onAuthError}
+              {can('fields.manage') && <SectionsEditor version={ver} issue={issue} token={token} onAuthError={onAuthError} onChanged={() => setVer((v) => v + 1)} />}
+              <ResourceManager key={ver} res={{ ...TOC_RES, noDelete: !can('issues.delete') }} token={token} onAuthError={onAuthError}
                 query={`issue_id=${issue.id}`} defaults={{ issue_id: issue.id }} />
             </div>
           </div>

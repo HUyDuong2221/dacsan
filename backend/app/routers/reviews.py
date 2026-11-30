@@ -1,6 +1,6 @@
 """Phản biện bài gửi.
 
-Ban biên tập (admin/editor) phân công phản biện viên, đặt hạn, nhắc hạn. Phản biện viên là người ngoài, không có
+Ban biên tập (quyền "submissions.review") phân công phản biện viên, đặt hạn, nhắc hạn. Phản biện viên là người ngoài, không có
 tài khoản: họ vào trang /phan-bien/<token> để nhận/từ chối, tải bản thảo và nộp phiếu đánh giá (khuyến nghị + nhận xét,
 không chấm điểm). DB chỉ lưu sha256 của token; token gốc chỉ trả về một lần khi phân công (hoặc khi tạo lại link).
 Phản biện viên không thấy tên/email tác giả (phản biện kín).
@@ -19,10 +19,11 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from ..db import get_db
 from ..models import (REVIEW_RECOMMENDATIONS, REVIEW_STATUSES, SUBMISSION_STATUSES, Review, Submission, User)
-from ..security import current_user, require_roles
+from ..security import require
 from .submissions import EMAIL_RE, _dt, add_history
 
-admin_router = APIRouter(prefix="/submissions", dependencies=[Depends(require_roles("admin", "editor"))])
+admin_router = APIRouter(prefix="/submissions", dependencies=[Depends(require("submissions.view"))])
+REVIEW = Depends(require("submissions.review"))
 public_router = APIRouter(prefix="/reviews")
 
 ASSIGNABLE = {"new", "reviewing", "in_review"}  # trạng thái bài còn nhận phân công phản biện
@@ -98,7 +99,7 @@ class AssignIn(BaseModel):
 
 
 @admin_router.post("/{sid}/reviews", status_code=201)
-def assign_reviewer(sid: int, body: AssignIn, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def assign_reviewer(sid: int, body: AssignIn, db: Session = Depends(get_db), user: User = REVIEW):
     """Phân công phản biện. Bài đang Mới nhận/Đang xét duyệt chuyển sang Phân công phản biện (ghi lịch sử)."""
     s = _sub(db, sid)
     name, email = body.reviewer_name.strip(), body.reviewer_email.strip().lower()
@@ -125,7 +126,7 @@ def assign_reviewer(sid: int, body: AssignIn, db: Session = Depends(get_db), use
 
 
 @admin_router.post("/{sid}/reviews/{rid}/remind")
-def remind_reviewer(sid: int, rid: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def remind_reviewer(sid: int, rid: int, db: Session = Depends(get_db), user: User = REVIEW):
     """Nhắc hạn: chỉ ghi nhận lần nhắc (số lần, thời điểm, lịch sử)."""
     s, r = _sub(db, sid), _review(db, sid, rid)
     refresh_overdue(r)
@@ -139,7 +140,7 @@ def remind_reviewer(sid: int, rid: int, db: Session = Depends(get_db), user: Use
     return review_dict(r)
 
 
-@admin_router.post("/{sid}/reviews/{rid}/link")
+@admin_router.post("/{sid}/reviews/{rid}/link", dependencies=[REVIEW])
 def regenerate_link(sid: int, rid: int, db: Session = Depends(get_db)):
     """Tạo liên kết mới (liên kết cũ hết hiệu lực), dùng khi ban biên tập làm mất liên kết lúc phân công."""
     r = _review(db, sid, rid)

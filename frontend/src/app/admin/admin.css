@@ -38,8 +38,9 @@ body:has(.adm-root){background:#F4F7FB}
 .adm-item svg{width:20px;height:20px;flex:0 0 20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .adm-item .lbl{flex:1;min-width:0}
 /* Số đếm cạnh mục menu: chưa có API nên chưa hiển thị; giữ style để dùng khi có số thật */
-.adm-item .cnt{font-size:12px;font-weight:600;background:rgba(255,255,255,.14);color:#fff;border-radius:10px;padding:1px 8px;min-width:22px;text-align:center;transition:background .2s,color .2s}
-.adm-item .cnt.warn{background:var(--a-gold);color:#2A1C00;animation:adm-pulse 2.4s ease-out infinite}
+.adm-item .cnt,.adm-subitem .cnt{font-size:12px;font-weight:600;background:rgba(255,255,255,.14);color:#fff;border-radius:10px;padding:1px 8px;min-width:22px;text-align:center;transition:background .2s,color .2s}
+.adm-subitem .lbl{flex:1;min-width:0}
+.adm-item .cnt.warn,.adm-subitem .cnt.warn{background:var(--a-gold);color:#2A1C00;animation:adm-pulse 2.4s ease-out infinite}
 .adm-item.on{background:#fff;color:var(--a-navy);font-weight:600}
 .adm-item.on .cnt{background:var(--a-accent);color:#fff}
 .adm-item.on::before{content:"";position:absolute;left:-20px;top:8px;bottom:8px;width:4px;border-radius:0 4px 4px 0;background:var(--a-gold);transform-origin:center;animation:adm-bar .4s cubic-bezier(.2,.8,.2,1) both}

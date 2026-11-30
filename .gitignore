@@ -4,75 +4,85 @@
 !.env.example
 !.env.*.example
 
+# Khóa, chứng chỉ, mật khẩu: không bao giờ đưa lên git
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+secrets/
+
 # ===== Frontend (Next.js) =====
 node_modules/
 .next/
 out/
 *.tsbuildinfo
 next-env.d.ts
+.eslintcache
 
 # ===== Backend (Python) =====
 __pycache__/
-*.pyc
-.pytest_cache/
+*.py[cod]
 .venv/
 venv/
-.coverage
-htmlcov/
+*.egg-info/
 
-# Dữ liệu chạy thử ngoài Docker (ảnh/PDF tải lên, bản thảo, DB SQLite)
+# ===== Build, kiểm thử, cache công cụ =====
+dist/
+build/
+coverage/
+htmlcov/
+.coverage
+.coverage.*
+.nyc_output/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ===== Dữ liệu: chạy thử ngoài Docker, đặc san nguồn, bản sao lưu =====
+# Ảnh/PDF tải lên, bản thảo, DB SQLite
 media/
 private/
 *.db
+*.db-journal
+*.sqlite
 *.sqlite3
+# PDF, ảnh bìa đặc san nguồn để nhập
+sodacsan*/
+# Bản sao lưu tải về và tệp nén
+backups/
+dacsan-*.tar.gz
+*.dump
+*.zip
+*.rar
+*.7z
+# Bản sao giao diện cũ giữ trên máy
+sao-luu-giao-dien/
 
 # ===== Công cụ thiết kế / AI agent (không phải code ứng dụng) =====
 # Cài lại skill theo skills-lock.json khi cần.
 .agents/
 .claude/skills/
 .claude/settings.local.json
+.claude/worktrees/
 .taste-skill/
 shots/
 frontend/design/
 
-# ===== Editor / hệ điều hành / log =====
+# ===== Editor / hệ điều hành / log / file tạm =====
 .vscode/
 .idea/
+.history/
 .DS_Store
 Thumbs.db
+Desktop.ini
 *.log
 npm-debug.log*
-sodacsan/
-
-# ===== Bổ sung =====
-# Dữ liệu người dùng / đặc san nguồn để nhập (PDF, ảnh bìa) và bản sao lưu tải về
-sodacsan*/
-backups/
-dacsan-*.tar.gz
-*.dump
-
-# Khóa, chứng chỉ, mật khẩu: không bao giờ đưa lên git
-*.pem
-*.key
-*.crt
-*.p12
-secrets/
-
-# Cache công cụ kiểm tra / build
-.mypy_cache/
-.ruff_cache/
-.eslintcache
-dist/
-build/
-coverage/
-.nyc_output/
-
-# File tạm, bản sao, rác của editor và hệ điều hành
 *.tmp
 *.bak
 *.orig
 *.rej
 *.swp
 *~
-Desktop.ini
-sao-luu-giao-dien/
+# tệp khóa tạm của Word/Excel khi đang mở tài liệu trong docs/
+~$*

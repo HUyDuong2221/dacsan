@@ -1,7 +1,9 @@
 """Factory CRUD tổng quát cho các mục quản trị đơn giản (dựa trên metadata cột SQLAlchemy).
 
 crud(model, prefix, order, ...) trả về một APIRouter với GET (danh sách, lọc theo ?cột=giá-trị), POST, PUT, DELETE.
-coerce() đổi kiểu và kiểm tra trường bắt buộc; prepare= sinh trường dẫn xuất; guard= kiểm tra quyền theo dữ liệu;
+read=/write=/remove= là danh sách khóa quyền (app/permissions.py), chỉ cần có một trong số đó.
+coerce() đổi kiểu và kiểm tra trường bắt buộc; prepare= sinh trường dẫn xuất; guard= (khi tạo/sửa) và
+delete_guard= (khi xóa) kiểm tra quyền theo dữ liệu;
 after(db, obj, request, bg) chạy sau khi tạo/sửa thành công (ví dụ tự gửi thư báo khi công bố số).
 Mỗi thao tác ghi tên đối tượng vào nhật ký hoạt động (audit.note).
 """
@@ -14,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..models import User
-from ..security import EDIT, STAFF, require_roles
+from ..security import require
 from ..services import audit
 from ..services.util import slugify
 
@@ -68,8 +70,9 @@ def coerce(model, data: dict, partial: bool) -> dict:
     return out
 
 
-def crud(model, prefix: str, order, slug_from: str | None = None, prepare=None,
-         read=STAFF, write=EDIT, remove=EDIT, guard=None, after=None):
+def crud(model, prefix: str, order, *, read, write, remove=None, slug_from: str | None = None, prepare=None,
+         guard=None, delete_guard=None, after=None):
+    remove = remove or write
     r = APIRouter(prefix=prefix)
 
     def unique_slug(db: Session, base: str, exclude_id: int | None = None) -> str:
@@ -81,7 +84,7 @@ def crud(model, prefix: str, order, slug_from: str | None = None, prepare=None,
                 return slug
             slug, n = f"{base}-{n}", n + 1
 
-    @r.get("", dependencies=[Depends(require_roles(*read))])
+    @r.get("", dependencies=[Depends(require(*read))])
     def list_(request: Request, db: Session = Depends(get_db)):
         stmt = select(model)
         for k, v in request.query_params.items():
@@ -93,7 +96,7 @@ def crud(model, prefix: str, order, slug_from: str | None = None, prepare=None,
 
     @r.post("", status_code=201)
     def create(data: dict, request: Request, bg: BackgroundTasks, db: Session = Depends(get_db),
-               user: User = Depends(require_roles(*write))):
+               user: User = Depends(require(*write))):
         if guard:
             guard(user, db, data, None)
         if prepare:
@@ -116,7 +119,7 @@ def crud(model, prefix: str, order, slug_from: str | None = None, prepare=None,
 
     @r.put("/{obj_id}")
     def update(obj_id: int, data: dict, request: Request, bg: BackgroundTasks, db: Session = Depends(get_db),
-               user: User = Depends(require_roles(*write))):
+               user: User = Depends(require(*write))):
         obj = db.get(model, obj_id)
         if not obj:
             raise HTTPException(404, "Không tìm thấy")
@@ -140,11 +143,13 @@ def crud(model, prefix: str, order, slug_from: str | None = None, prepare=None,
             after(db, obj, request, bg)
         return to_dict(obj)
 
-    @r.delete("/{obj_id}", status_code=204, dependencies=[Depends(require_roles(*remove))])
-    def delete(obj_id: int, request: Request, db: Session = Depends(get_db)):
+    @r.delete("/{obj_id}", status_code=204)
+    def delete(obj_id: int, request: Request, db: Session = Depends(get_db), user: User = Depends(require(*remove))):
         obj = db.get(model, obj_id)
         if not obj:
             raise HTTPException(404, "Không tìm thấy")
+        if delete_guard:
+            delete_guard(user, db, obj)
         audit.note(request, audit.display_name(obj))
         db.delete(obj)
         db.commit()

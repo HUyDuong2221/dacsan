@@ -23,11 +23,9 @@ body:has(.idt){background:#FBFAF7}
 .idt-stat b{font-size:40px;font-weight:800;font-style:italic;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums}
 .idt-stat span{font-size:13px;color:#C9D5EE}
 .idt-cta{display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px}
-.idt-cta a,.idt-cta button{display:inline-flex;align-items:center;padding:12px 20px;border-radius:8px;font-size:14.5px;font-weight:700;cursor:pointer;transition:transform 200ms,background 200ms,box-shadow 200ms}
+.idt-cta a{display:inline-flex;align-items:center;padding:12px 20px;border-radius:8px;font-size:14.5px;font-weight:700;cursor:pointer;transition:transform 200ms,background 200ms,box-shadow 200ms}
 .idt-cta .w{background:#fff;color:var(--blue)}
 .idt-cta .w:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(0,0,0,.25)}
-.idt-cta .o{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.55)}
-.idt-cta .o:hover{background:rgba(255,255,255,.1);transform:translateY(-2px)}
 .idt-cta span{font-size:13px;color:#AFC2EA;margin-left:6px}
 
 /* Bìa sách 3D */
@@ -139,7 +137,7 @@ body:has(.idt){background:#FBFAF7}
   .idt-stat b{font-size:26px;min-width:52px}
   .idt-stat span{font-size:12px}
   .idt-cta{grid-column:1/-1}
-  .idt-cta a,.idt-cta button{flex:1;justify-content:center}
+  .idt-cta a{flex:1;justify-content:center}
   .idt-cta span{flex-basis:100%;margin:0;text-align:center}
   .idt-water{font-size:200px;bottom:auto;top:-30px}
   .idt-item{padding:14px 4px 14px 12px;gap:8px}

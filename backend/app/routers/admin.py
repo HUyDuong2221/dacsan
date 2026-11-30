@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from ..db import get_db
 from ..models import (BANNER_POSITIONS, Activity, ActivityType, Banner, Field, Issue, Page, Post, Setting,
                       Spotlight, Subscriber, TocEntry, User)
-from ..security import ADMIN, EDIT, STAFF, make_preview_token, require_roles
+from ..security import make_preview_token, require
 from ..services import audit, mailer, newsletter
 from .crud import crud
 from .media import pdf_page_count
@@ -51,8 +51,8 @@ def after_issue(db: Session, issue: Issue, request: Request, bg: BackgroundTasks
 
 
 def guard_entry(user: User, db: Session, data: dict, obj: TocEntry | None) -> None:
-    """Cộng tác viên chỉ được nhập/sửa mục lục của số CHƯA công bố."""
-    if user.role != "contributor":
+    """Thiếu quyền Công bố số thì chỉ được nhập/sửa/xóa mục lục của số CHƯA công bố."""
+    if user.can("issues.publish"):
         return
     ids = {obj.issue_id} if obj else set()
     try:
@@ -63,7 +63,27 @@ def guard_entry(user: User, db: Session, data: dict, obj: TocEntry | None) -> No
     for i in ids:
         issue = db.get(Issue, i)
         if issue and issue.published:
-            raise HTTPException(403, "Số này đã công bố, chỉ biên tập viên được sửa")
+            raise HTTPException(403, "Số này đã công bố, bạn không có quyền sửa mục lục của số đã công bố")
+
+
+def delete_guard_entry(user: User, db: Session, obj: TocEntry) -> None:
+    guard_entry(user, db, {}, obj)
+
+
+def publish_guard(permission: str, what: str) -> dict:
+    """Nội dung có cờ "Công bố": thiếu quyền công bố thì không bật được cờ, cũng không sửa/xóa nội dung đang công bố."""
+    def guard(user: User, db: Session, data: dict, obj) -> None:
+        if user.can(permission):
+            return
+        if obj is not None and obj.published:
+            raise HTTPException(403, f"{what} đã công bố, cần quyền Công bố để sửa hoặc xóa")
+        if data.get("published"):
+            raise HTTPException(403, f"Bạn không có quyền công bố {what.lower()}")
+
+    def delete_guard(user: User, db: Session, obj) -> None:
+        guard(user, db, {}, obj)
+
+    return {"guard": guard, "delete_guard": delete_guard}
 
 
 def prepare_post(data: dict, existing: Post | None) -> None:
@@ -140,30 +160,40 @@ def prepare_banner(data: dict, existing: Banner | None) -> None:
         raise HTTPException(422, "Vui lòng chọn ảnh banner")
 
 
+# Danh sách chỉ đọc được mở cho cả những quyền cần nó làm ô chọn (ví dụ Tiêu điểm cần danh sách số, hoạt động, bài viết).
 router.include_router(crud(Issue, "/issues", [Issue.number.desc()], slug_from="label", prepare=prepare_issue,
-                           after=after_issue))
+                           after=after_issue, read=("issues.manage", "toc.edit", "submissions.decide", "spotlights.manage"),
+                           write=("issues.manage",), remove=("issues.delete",),
+                           **publish_guard("issues.publish", "Số đặc san")))
 router.include_router(crud(TocEntry, "/toc-entries", [TocEntry.issue_id.desc(), TocEntry.sort_order, TocEntry.id], slug_from="title",
-                           write=STAFF, guard=guard_entry))
+                           read=("toc.edit",), write=("toc.edit",), remove=("issues.delete",),
+                           guard=guard_entry, delete_guard=delete_guard_entry))
 router.include_router(crud(Post, "/posts", [Post.published_at.desc().nullslast(), Post.id.desc()], slug_from="title",
-                           read=EDIT, prepare=prepare_post))
-router.include_router(crud(Field, "/fields", [Field.sort_order, Field.id], guard=guard_field))
-router.include_router(crud(Activity, "/activities", [Activity.event_date.desc().nullslast()], read=EDIT))
-router.include_router(crud(ActivityType, "/activity-types", [ActivityType.sort_order, ActivityType.id], read=EDIT))
-router.include_router(crud(Setting, "/settings", [Setting.key], read=ADMIN, write=ADMIN, remove=ADMIN))
-router.include_router(crud(Page, "/pages", [Page.sort_order, Page.id], slug_from="title", read=EDIT))
-router.include_router(crud(Spotlight, "/spotlights", [Spotlight.sort_order, Spotlight.id], read=EDIT, guard=guard_spotlight))
+                           prepare=prepare_post, read=("posts.manage", "spotlights.manage"), write=("posts.manage",),
+                           remove=("posts.delete",), **publish_guard("posts.publish", "Bài viết")))
+router.include_router(crud(Field, "/fields", [Field.sort_order, Field.id], guard=guard_field,
+                           read=("fields.manage", "issues.manage", "toc.edit", "submissions.view"), write=("fields.manage",)))
+router.include_router(crud(Activity, "/activities", [Activity.event_date.desc().nullslast()],
+                           read=("activities.manage", "spotlights.manage"), write=("activities.manage",)))
+router.include_router(crud(ActivityType, "/activity-types", [ActivityType.sort_order, ActivityType.id],
+                           read=("activities.manage",), write=("activities.manage",)))
+router.include_router(crud(Setting, "/settings", [Setting.key], read=("appearance.manage",), write=("appearance.manage",)))
+router.include_router(crud(Page, "/pages", [Page.sort_order, Page.id], slug_from="title",
+                           read=("pages.manage", "spotlights.manage", "appearance.manage"), write=("pages.manage",)))
+router.include_router(crud(Spotlight, "/spotlights", [Spotlight.sort_order, Spotlight.id], guard=guard_spotlight,
+                           read=("spotlights.manage",), write=("spotlights.manage",)))
 router.include_router(crud(Banner, "/banners", [Banner.position, Banner.sort_order, Banner.id], prepare=prepare_banner,
-                           read=ADMIN, write=ADMIN, remove=ADMIN))
+                           read=("appearance.manage",), write=("appearance.manage",)))
 
 
-@router.get("/subscribers", dependencies=[Depends(require_roles(*ADMIN))])
+@router.get("/subscribers", dependencies=[Depends(require("subscribers.manage"))])
 def subscribers(db: Session = Depends(get_db)):
     # không trả token (link xác nhận/hủy đăng ký riêng của từng người)
     return [{"id": s.id, "email": s.email, "confirmed": bool(s.confirmed), "created_at": s.created_at.isoformat() if s.created_at else None}
             for s in db.scalars(select(Subscriber).order_by(Subscriber.id.desc()))]
 
 
-@router.delete("/subscribers/{sid}", status_code=204, dependencies=[Depends(require_roles(*ADMIN))])
+@router.delete("/subscribers/{sid}", status_code=204, dependencies=[Depends(require("subscribers.manage"))])
 def delete_subscriber(sid: int, request: Request, db: Session = Depends(get_db)):
     s = db.get(Subscriber, sid)
     if s:
@@ -176,7 +206,7 @@ class MergeIn(BaseModel):
     target_id: int
 
 
-@router.post("/fields/{field_id}/merge", dependencies=[Depends(require_roles(*EDIT))])
+@router.post("/fields/{field_id}/merge", dependencies=[Depends(require("fields.manage"))])
 def merge_field(field_id: int, body: MergeIn, request: Request, db: Session = Depends(get_db)):
     """Gộp chuyên mục vào chuyên mục khác: chuyển mọi dòng mục lục và số đặc san sang chuyên mục đích rồi xóa chuyên mục nguồn."""
     src, dst = db.get(Field, field_id), db.get(Field, body.target_id)
@@ -193,7 +223,7 @@ def merge_field(field_id: int, body: MergeIn, request: Request, db: Session = De
 
 
 # ---------- xem trước số chưa công bố ----------
-@router.post("/issues/{issue_id}/preview-link", dependencies=[Depends(require_roles(*STAFF))])
+@router.post("/issues/{issue_id}/preview-link", dependencies=[Depends(require("issues.manage", "toc.edit"))])
 def preview_link(issue_id: int, db: Session = Depends(get_db)):
     """Liên kết xem trước số (kể cả chưa công bố) như người đọc thấy; mở qua /xem-truoc của frontend, hết hạn sau 2 giờ."""
     issue = db.get(Issue, issue_id)

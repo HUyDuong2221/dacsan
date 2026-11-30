@@ -86,7 +86,7 @@ Container `backup` bị dừng giữa chừng thì khi chạy lại tự chốt 
 còn gì chạy (tự mở khóa sau 2 giờ), xóa tệp trạng thái:
 `docker compose -f docker-compose.server.yml exec backup rm -f /backups/restore-status.json /backups/.running`.
 
-Ai có tài khoản quản trị viên đều ghi đè được dữ liệu bằng nút này: giữ mật khẩu mạnh, chỉ cấp vai trò quản trị cho
+Ai có tài khoản quản trị viên (hoặc vai trò được cấp chức năng *Sao lưu và khôi phục dữ liệu*) đều ghi đè được dữ liệu bằng nút này: giữ mật khẩu mạnh, chỉ cấp vai trò quản trị cho
 người cần thiết.
 
 ### 3.2. Khôi phục bằng lệnh (khi không vào được trang quản trị, hoặc chuyển máy chủ)

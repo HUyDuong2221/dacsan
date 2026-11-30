@@ -5,7 +5,7 @@ export const HOME_LAYOUT_KEY = 'home_layout';
 
 export type HomeBlockKey = 'front' | 'stats' | 'topics' | 'posts' | 'acts' | 'archive' | 'submit';
 
-export type HomeBlockInfo = {
+type HomeBlockInfo = {
   key: HomeBlockKey;
   label: string; // tên trong trang quản trị
   desc: string;
@@ -15,7 +15,7 @@ export type HomeBlockInfo = {
 };
 
 // Thứ tự mặc định (giống trang chủ trước khi có cấu hình). Khối "Bài viết" mặc định ẩn.
-export const HOME_BLOCKS: HomeBlockInfo[] = [
+const HOME_BLOCKS: HomeBlockInfo[] = [
   { key: 'front', label: 'Tiêu điểm và Số mới nhất', desc: 'Slide tiêu điểm cùng bìa số mới nhất ở đầu trang.' },
   { key: 'stats', label: 'Dải số liệu', desc: 'Số đặc san đã phát hành, số bài, số trang, chu kỳ phát hành.' },
   { key: 'topics', label: 'Chuyên mục', desc: 'Các số đặc san theo chuyên mục, chuyển bằng thẻ.', title: 'Chuyên mục' },

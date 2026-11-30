@@ -9,13 +9,12 @@ from ..services import audit, mailer
 from ..config import settings
 from ..db import get_db
 from ..models import EMAIL_KINDS, EMAIL_STATUSES, EmailOutbox, Subscriber
-from ..security import client_ip, require_roles, subscribe_limiter
+from ..security import client_ip, require, subscribe_limiter
 from .users import EMAIL_RE
 
 admin_router = APIRouter()
 public_router = APIRouter()
-ADMIN = Depends(require_roles("admin"))
-EDIT = Depends(require_roles("admin", "editor"))
+OUTBOX = Depends(require("outbox.manage"))
 
 
 def _dt(v):
@@ -34,7 +33,7 @@ def outbox_dict(r: EmailOutbox, full: bool = False) -> dict:
 
 
 # ---------- hộp thư đi ----------
-@admin_router.get("/outbox/config", dependencies=[ADMIN])
+@admin_router.get("/outbox/config", dependencies=[OUTBOX])
 def outbox_config():
     return {
         "configured": mailer.configured(), "host": settings.smtp_host, "port": settings.smtp_port,
@@ -43,7 +42,7 @@ def outbox_config():
     }
 
 
-@admin_router.get("/outbox", dependencies=[ADMIN])
+@admin_router.get("/outbox", dependencies=[OUTBOX])
 def outbox(status: str = "", kind: str = "", q: str = "", limit: int = 50, offset: int = 0, db: Session = Depends(get_db)):
     conds = []
     if status:
@@ -62,7 +61,7 @@ def outbox(status: str = "", kind: str = "", q: str = "", limit: int = 50, offse
             "kinds": [{"value": k, "label": v} for k, v in EMAIL_KINDS.items()]}
 
 
-@admin_router.get("/outbox/{oid}", dependencies=[ADMIN])
+@admin_router.get("/outbox/{oid}", dependencies=[OUTBOX])
 def outbox_item(oid: int, db: Session = Depends(get_db)):
     r = db.get(EmailOutbox, oid)
     if not r:
@@ -70,7 +69,7 @@ def outbox_item(oid: int, db: Session = Depends(get_db)):
     return outbox_dict(r, full=True)
 
 
-@admin_router.post("/outbox/{oid}/resend", dependencies=[ADMIN])
+@admin_router.post("/outbox/{oid}/resend", dependencies=[OUTBOX])
 def outbox_resend(oid: int, request: Request, bg: BackgroundTasks, db: Session = Depends(get_db)):
     r = db.get(EmailOutbox, oid)
     if not r:
@@ -90,7 +89,7 @@ class TestIn(BaseModel):
     to: str
 
 
-@admin_router.post("/outbox/test", dependencies=[ADMIN])
+@admin_router.post("/outbox/test", dependencies=[OUTBOX])
 def outbox_test(body: TestIn, request: Request, bg: BackgroundTasks, db: Session = Depends(get_db)):
     to = body.to.strip().lower()
     if not EMAIL_RE.match(to) or len(to) > 255:

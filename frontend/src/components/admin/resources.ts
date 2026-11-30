@@ -1,5 +1,5 @@
-// Cấu hình trang quản trị: nhóm menu, mục con, biểu tượng, vai trò được thấy từng mục, và định nghĩa các mục
-// dùng ResourceManager (trường, nhãn, gợi ý). Thêm mục mới: khai báo ở RESOURCES + TAB_ROLES + GROUPS (+ ICONS).
+// Cấu hình trang quản trị: nhóm menu, mục con, biểu tượng, quyền cần để thấy từng mục, và định nghĩa các mục
+// dùng ResourceManager (trường, nhãn, gợi ý). Thêm mục mới: khai báo ở RESOURCES + TAB_PERMS + GROUPS (+ ICONS).
 import type { ResourceDef } from './ResourceManager';
 import { ISSUE_COVER_HINT, POST_COVER_HINT, SPOTLIGHT_IMAGE_HINT } from './imageHints';
 
@@ -7,10 +7,14 @@ export const GROUPS: { title: string; keys: string[] }[] = [
   { title: 'Nội dung', keys: ['issues', 'posts', 'submissions', 'fields'] },
   { title: 'Truyền thông', keys: ['spotlights', 'activities', 'activity-types', 'pages'] },
   { title: 'Báo cáo', keys: ['stats'] },
-  { title: 'Hệ thống', keys: ['appearance', 'users', 'settings', 'subscribers', 'outbox', 'backups', 'audit'] },
+  { title: 'Hệ thống', keys: ['appearance', 'people', 'mail', 'backups', 'audit'] },
 ];
-// Menu thả xuống: mục cha -> các mục con
-export const SUBMENUS: Record<string, string[]> = { appearance: ['logo', 'banner', 'menu', 'home'] };
+// Menu thả xuống: mục cha -> các mục con. Mục cha không có trang riêng; quyền của nó (TAB_PERMS) là gộp quyền các mục con.
+export const SUBMENUS: Record<string, string[]> = {
+  appearance: ['logo', 'menu', 'home', 'banner', 'settings'],
+  people: ['users', 'roles'],
+  mail: ['subscribers', 'outbox'],
+};
 export const SUB_KEYS = Object.values(SUBMENUS).flat();
 export const ICONS: Record<string, string> = {
   spotlights: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z',
@@ -20,27 +24,41 @@ export const ICONS: Record<string, string> = {
   posts: 'M5 4h14v16H5zM8 8h8M8 12h8M8 16h5',
   activities: 'M8 3v4M16 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z',
   'activity-types': 'M4 7h16M4 12h16M4 17h16M2 7h.01M2 12h.01M2 17h.01',
-  users: 'M3 19c0-3 2.7-5 6-5s6 2 6 5M12 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM16 14c2.5 0 5 1.5 5 4',
+  people: 'M3 19c0-3 2.7-5 6-5s6 2 6 5M12 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM16 14c2.5 0 5 1.5 5 4',
   appearance: 'M4 5h16v11H4zM4 16l5-5 4 4 3-3 4 4M9 21h6',
-  settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-2-4-2 1-2-1-1-2h-4l-1 2-2 1-2-1-2 4 2 1v2l-2 1 2 4 2-1 2 1 1 2h4l1-2 2-1 2 1 2-4-2-1z',
-  subscribers: 'M4 6h16v12H4zM4 7l8 6 8-6',
+  mail: 'M4 6h16v12H4zM4 7l8 6 8-6',
   pages: 'M6 3h9l3 3v15H6zM9 9h6M9 13h6M9 17h4',
   audit: 'M12 8v4l3 2M3 12a9 9 0 1 0 3-6.7M3 4v4h4',
   stats: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
-  outbox: 'M22 2 11 13M22 2l-7 20-4-9-9-4z',
   backups: 'M4 7c0-2 3.6-3 8-3s8 1 8 3-3.6 3-8 3-8-1-8-3zM4 7v10c0 2 3.6 3 8 3s8-1 8-3V7M4 12c0 2 3.6 3 8 3s8-1 8-3',
 };
 
-export const ROLE_LABELS: Record<string, string> = { admin: 'Quản trị viên', editor: 'Biên tập viên', contributor: 'Cộng tác viên' };
-export const STAFF = ['admin', 'editor', 'contributor'];
-export const EDIT = ['admin', 'editor'];
-export const ADMIN = ['admin'];
-// Vai trò được thấy từng thẻ (máy chủ vẫn kiểm tra quyền ở mọi API)
-export const TAB_ROLES: Record<string, string[]> = {
-  issues: STAFF, spotlights: EDIT, posts: EDIT, submissions: EDIT, fields: EDIT, activities: EDIT, 'activity-types': EDIT,
-  users: ADMIN, appearance: ADMIN, logo: ADMIN, banner: ADMIN, menu: ADMIN, home: ADMIN, settings: ADMIN, subscribers: ADMIN,
-  pages: EDIT, audit: ADMIN, stats: EDIT, outbox: ADMIN, backups: ADMIN,
+/** Kiểm tra người đang đăng nhập có ít nhất một trong các quyền (khóa khai báo ở backend/app/permissions.py). */
+export type Can = (...permissions: string[]) => boolean;
+// Quyền cần để thấy từng thẻ, có một trong số đó là đủ (máy chủ vẫn kiểm tra quyền ở mọi API)
+export const TAB_PERMS: Record<string, string[]> = {
+  issues: ['issues.manage', 'toc.edit'], spotlights: ['spotlights.manage'], posts: ['posts.manage'],
+  submissions: ['submissions.view'], fields: ['fields.manage'], activities: ['activities.manage'],
+  'activity-types': ['activities.manage'], pages: ['pages.manage'], stats: ['stats.view'],
+  people: ['users.manage', 'roles.manage'], users: ['users.manage'], roles: ['roles.manage'],
+  mail: ['subscribers.manage', 'outbox.manage'], appearance: ['appearance.manage'], logo: ['appearance.manage'],
+  banner: ['appearance.manage'], menu: ['appearance.manage'], home: ['appearance.manage'], settings: ['appearance.manage'],
+  subscribers: ['subscribers.manage'], outbox: ['outbox.manage'], backups: ['backups.manage'], audit: ['audit.view'],
 };
+
+/** Bớt nút và khóa ô "Công bố" theo quyền, cho các mục dùng ResourceManager có phân quyền chi tiết. */
+export function limitResource(res: ResourceDef, can: Can): ResourceDef {
+  const lockPublished = (def: ResourceDef): ResourceDef => ({ ...def, fields: def.fields.map((f) => (f.key === 'published' ? { ...f, locked: true } : f)) });
+  if (res.key === 'issues') {
+    const out = { ...res, readonly: !can('issues.manage'), noDelete: !can('issues.delete') };
+    return can('issues.publish') ? out : lockPublished(out);
+  }
+  if (res.key === 'posts') {
+    const out = { ...res, noDelete: !can('posts.delete') };
+    return can('posts.publish') ? out : lockPublished(out);
+  }
+  return res;
+}
 
 export const RESOURCES: ResourceDef[] = [
   {
@@ -88,21 +106,22 @@ export const RESOURCES: ResourceDef[] = [
     { key: 'name', label: 'Tên loại', required: true, list: true }, { key: 'sort_order', label: 'Thứ tự', type: 'number', list: true }] },
   { key: 'appearance', title: 'Giao diện', fields: [] },
   { key: 'logo', title: 'Logo', fields: [] },
-  { key: 'banner', title: 'Banner trang chủ', fields: [] },
   { key: 'menu', title: 'Menu điều hướng', fields: [] },
   { key: 'home', title: 'Bố cục trang chủ', fields: [] },
-  { key: 'users', title: 'Người dùng', addLabel: 'Thêm người dùng', editLabel: 'Sửa người dùng', fields: [
+  { key: 'banner', title: 'Banner trang chủ', fields: [] },
+  { key: 'settings', title: 'Thông tin website', fields: [] },
+  { key: 'people', title: 'Người dùng', fields: [] },
+  { key: 'users', title: 'Danh sách người dùng', addLabel: 'Thêm người dùng', editLabel: 'Sửa người dùng', fields: [
     { key: 'email', label: 'Email đăng nhập', required: true, list: true },
     { key: 'full_name', label: 'Họ tên', list: true },
     { key: 'status_label', label: 'Trạng thái', list: true, listOnly: true },
     { key: 'role', label: 'Vai trò', type: 'select', required: true, list: true, def: 'contributor',
-      options: [{ value: 'contributor', label: 'Cộng tác viên' }, { value: 'editor', label: 'Biên tập viên' }, { value: 'admin', label: 'Quản trị viên' }] },
+      optionsFrom: { resource: 'roles', labelKey: 'name', valueKey: 'code' }, hint: 'Thêm vai trò mới hoặc đổi chức năng của vai trò ở mục “Quản lý vai trò”.' },
     { key: 'is_active', label: 'Đang hoạt động', type: 'bool', list: true, def: true, hint: 'Bỏ đánh dấu để khóa tài khoản (có hiệu lực ngay).' },
     { key: 'password', label: 'Mật khẩu', type: 'password', hint: 'Tối thiểu 8 ký tự. Khi sửa: để trống = giữ nguyên mật khẩu.' },
   ] },
-  { key: 'settings', title: 'Cấu hình site', fields: [
-    { key: 'key', label: 'Khóa', required: true, list: true, hint: 'org_name, issn, contact, license, copyright, publisher, editors' },
-    { key: 'value', label: 'Giá trị', type: 'textarea', list: true }] },
+  { key: 'roles', title: 'Quản lý vai trò', fields: [] },
+  { key: 'mail', title: 'Email', fields: [] },
   { key: 'audit', title: 'Nhật ký hoạt động', fields: [] },
   {
     key: 'posts', title: 'Bài viết', addLabel: 'Thêm bài viết', editLabel: 'Sửa bài viết', hideId: true,
