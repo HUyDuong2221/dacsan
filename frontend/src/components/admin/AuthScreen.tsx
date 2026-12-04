@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { adm } from './ResourceManager';
 
 type Mode = 'login' | 'forgot' | 'register';
+const ALLOW_REGISTER = false; // hiện nút "Đăng ký tài khoản" ở màn hình đăng nhập
 const TITLE: Record<Mode, string> = { login: 'Đăng nhập', forgot: 'Quên mật khẩu', register: 'Đăng ký tài khoản' };
 
 /** Màn hình chưa đăng nhập của trang quản trị: đăng nhập, quên mật khẩu (gửi email), tự đăng ký (chờ duyệt). */
@@ -85,7 +86,8 @@ export default function AuthScreen({ onLogin }: { onLogin: (token: string) => vo
             {mode === 'login' ? (
               <>
                 <button type="button" className="adm-link" onClick={() => go('forgot')}>Quên mật khẩu?</button>
-                <button type="button" className="adm-link" onClick={() => go('register')}>Đăng ký tài khoản</button>
+                {/* Tạm ẩn nút tự đăng ký tài khoản; đổi ALLOW_REGISTER thành true để hiện lại. */}
+                {ALLOW_REGISTER && <button type="button" className="adm-link" onClick={() => go('register')}>Đăng ký tài khoản</button>}
               </>
             ) : (
               <button type="button" className="adm-link" onClick={() => go('login')}>← Về đăng nhập</button>

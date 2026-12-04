@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     max_submission_mb: int = 20
     max_upload_mb: int = 50
     seed_demo: bool = True
+    # Cho phép tự đăng ký tài khoản quản trị (POST /auth/register, chờ duyệt). false = endpoint trả 404.
+    allow_register: bool = False
     # Số proxy tin cậy phía trước backend có ghi IP vào X-Forwarded-For (Next.js rewrite / nginx). 0 = bỏ qua header.
     forwarded_hops: int = 1
     # Email (SMTP). Để trống smtp_host thì thư chỉ lưu ở Hộp thư đi, không gửi.

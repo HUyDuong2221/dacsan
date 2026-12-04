@@ -85,6 +85,14 @@ def test_admin_sends_reset_link(client, auth):
     reset_fails()
 
 
+def test_self_register_disabled(client, auth, monkeypatch):
+    from app.config import settings
+    monkeypatch.setattr(settings, "allow_register", False)
+    r = client.post(f"{A}/auth/register", json={"email": "tat@t.vn", "full_name": "Ai Đó", "password": "mat-khau-dk-1"})
+    assert r.status_code == 404
+    assert all(x["email"] != "tat@t.vn" for x in client.get(f"{A}/users", headers=auth).json())
+
+
 def test_self_register_pending_approval(client, auth):
     reset_fails()
     R = f"{A}/auth/register"

@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..config import settings
 from ..services import audit, mailer
 from ..db import get_db
 from ..models import User
@@ -159,6 +160,8 @@ class RegisterIn(BaseModel):
 
 @router.post("/register", status_code=201)
 def register(body: RegisterIn, request: Request, bg: BackgroundTasks, db: Session = Depends(get_db)):
+    if not settings.allow_register:
+        raise HTTPException(404, "Chức năng tự đăng ký tài khoản đang tắt")
     ip = client_ip(request)
     register_limiter.check(ip)
     ok = {"message": "Đã gửi yêu cầu. Tài khoản sẽ dùng được sau khi quản trị viên duyệt; bạn sẽ nhận email khi được duyệt."}

@@ -30,6 +30,7 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin12345}
       SEED_DEMO: ${SEED_DEMO:-false}
+      ALLOW_REGISTER: ${ALLOW_REGISTER:-false}   # true: cho phép tự đăng ký tài khoản quản trị (chờ duyệt)
       FORWARDED_HOPS: ${FORWARDED_HOPS:-1}   # IP thật = phần tử cuối X-Forwarded-For do reverse proxy (nginx/Caddy) ghi; không có reverse proxy thì đặt 0
       SMTP_HOST: ${SMTP_HOST:-}            # để trống: thư chỉ lưu ở Hộp thư đi, không gửi
       SMTP_PORT: ${SMTP_PORT:-587}

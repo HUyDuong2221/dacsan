@@ -13,6 +13,7 @@ os.environ["MEDIA_DIR"] = f"{_tmp}/media"
 os.environ["PRIVATE_DIR"] = f"{_tmp}/private"
 os.environ["ADMIN_EMAIL"] = "admin@test.vn"
 os.environ["ADMIN_PASSWORD"] = "secret-pass"
+os.environ["ALLOW_REGISTER"] = "true"  # test_10 kiểm tra luồng tự đăng ký
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
