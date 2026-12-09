@@ -4,7 +4,7 @@ import { adm } from './ResourceManager';
 
 // Màu trạng thái bài gửi: dùng lại đúng màu chữ của mục Bài gửi (chỉ tô chữ, luôn kèm nhãn)
 const STATUS_TONE: Record<string, string> = {
-  new: '#5a6b76', reviewing: '#0B4F9C', in_review: '#5b3fa8', approved: '#0a6f80', revision: '#b26a00', rejected: '#c8372d', accepted: '#0e7a4b',
+  new: '#5a6b76', replied: '#0e7a4b', reviewing: '#0B4F9C', in_review: '#5b3fa8', approved: '#0a6f80', revision: '#b26a00', rejected: '#c8372d', accepted: '#0e7a4b',
 };
 const KIND_LABEL = { view: 'Lượt xem trang', read: 'Lượt đọc PDF', download: 'Lượt tải PDF' } as const;
 type Kind = keyof typeof KIND_LABEL;

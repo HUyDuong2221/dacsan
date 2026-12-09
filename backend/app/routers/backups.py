@@ -1,6 +1,6 @@
 """Sao lưu (quyền "backups.manage").
 
-Container `backup` (thư mục backup/ ở gốc dự án) tạo bản sao lưu vào volume backups (mount ở BACKUP_DIR):
+Container `backup` (thư mục deploy/docker/backup/) tạo bản sao lưu vào volume backups (mount ở BACKUP_DIR):
 mỗi bản là một tệp dacsan-YYYYmmdd-HHMMSS.tar.gz gồm db.dump (pg_dump -Fc), media/, private/; trạng thái lần chạy
 gần nhất ở status.json. Backend chỉ đọc danh sách, ghi tệp yêu cầu ".request" để container chạy ngay, và cho tải về
 bằng link ký ngắn hạn (trình duyệt tải thẳng, không đọc cả tệp vào bộ nhớ). Bản sao lưu chứa toàn bộ dữ liệu

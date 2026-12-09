@@ -1,11 +1,11 @@
 # Sao lưu, khôi phục và quét mã độc
 
-Tài liệu cho người quản trị máy chủ. Các lệnh dưới đây dùng tệp `docker-compose.server.yml` (project `dacsan`).
-Trên máy lập trình thay bằng `docker compose` (tệp `docker-compose.yml`, project `dacsan-dev`, volume có tiền tố `dacsan-dev_`).
+Tài liệu cho người quản trị máy chủ. Các lệnh dưới đây dùng tệp `deploy/docker/docker-compose.server.yml` (project `dacsan`) và chạy từ thư mục gốc dự án. Bản không dùng Docker: xem [deploy/README.md](../deploy/README.md).
+Trên máy lập trình thay bằng `docker compose -f deploy/docker/docker-compose.yml` (tệp `docker-compose.yml`, project `dacsan-dev`, volume có tiền tố `dacsan-dev_`).
 
 ## 1. Sao lưu tự động
 
-Service `backup` (thư mục `backup/`) chạy cùng các service khác:
+Service `backup` (thư mục `deploy/docker/backup/`) chạy cùng các service khác:
 
 - Mỗi tuần một lần, vào ngày `BACKUP_DAY` trong tuần (1 = thứ Hai … 7 = Chủ nhật, mặc định 7) lúc `BACKUP_AT` (mặc định 02:00,
   theo `TZ`, mặc định `Asia/Ho_Chi_Minh`), tạo một tệp
@@ -31,8 +31,8 @@ Với lịch hằng tuần, sự cố có thể làm mất tới 7 ngày dữ li
 Xem nhanh trên máy chủ:
 
 ```bash
-docker compose -f docker-compose.server.yml logs --tail 20 backup
-docker compose -f docker-compose.server.yml exec backup sh -c "cat /backups/status.json; ls -lh /backups"
+docker compose -f deploy/docker/docker-compose.server.yml logs --tail 20 backup
+docker compose -f deploy/docker/docker-compose.server.yml exec backup sh -c "cat /backups/status.json; ls -lh /backups"
 ```
 
 ## 2. Đưa bản sao lưu ra khỏi máy chủ (bắt buộc làm định kỳ)
@@ -78,13 +78,13 @@ database tạm. Không khôi phục bản sao lưu tạo bởi phiên bản code
 Theo dõi và xử lý sự cố:
 
 ```bash
-docker compose -f docker-compose.server.yml logs --tail 40 backup backend
-docker compose -f docker-compose.server.yml exec backup sh -c "cat /backups/restore-status.json"
+docker compose -f deploy/docker/docker-compose.server.yml logs --tail 40 backup backend
+docker compose -f deploy/docker/docker-compose.server.yml exec backup sh -c "cat /backups/restore-status.json"
 ```
 
 Container `backup` bị dừng giữa chừng thì khi chạy lại tự chốt trạng thái. Nếu website vẫn báo đang khôi phục dù không
 còn gì chạy (tự mở khóa sau 2 giờ), xóa tệp trạng thái:
-`docker compose -f docker-compose.server.yml exec backup rm -f /backups/restore-status.json /backups/.running`.
+`docker compose -f deploy/docker/docker-compose.server.yml exec backup rm -f /backups/restore-status.json /backups/.running`.
 
 Ai có tài khoản quản trị viên (hoặc vai trò được cấp chức năng *Sao lưu và khôi phục dữ liệu*) đều ghi đè được dữ liệu bằng nút này: giữ mật khẩu mạnh, chỉ cấp vai trò quản trị cho
 người cần thiết.
@@ -101,10 +101,10 @@ Ví dụ khôi phục tệp `dacsan-20261122-020000.tar.gz` trên server:
 mkdir -p restore && tar -xzf dacsan-20261122-020000.tar.gz -C restore
 
 # 1. Dừng các service đang ghi dữ liệu (giữ db chạy)
-docker compose -f docker-compose.server.yml stop backend frontend backup
+docker compose -f deploy/docker/docker-compose.server.yml stop backend frontend backup
 
 # 2. Khôi phục cơ sở dữ liệu (XÓA và tạo lại các bảng có trong bản sao lưu)
-docker compose -f docker-compose.server.yml exec -T db \
+docker compose -f deploy/docker/docker-compose.server.yml exec -T db \
   sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner' < restore/db.dump
 
 # 3. Khôi phục tệp (chép đè vào volume media và private)
@@ -112,7 +112,7 @@ docker run --rm -v dacsan_media:/data/media -v dacsan_private:/data/private -v "
   sh -c "cp -a /restore/media/. /data/media/ && cp -a /restore/private/. /data/private/"
 
 # 4. Chạy lại
-docker compose -f docker-compose.server.yml up -d
+docker compose -f deploy/docker/docker-compose.server.yml up -d
 ```
 
 Khi backend khởi động, `init_db()` tự chạy migration Alembic, nên khôi phục một bản sao lưu cũ hơn phiên bản code hiện tại vẫn được nâng cấp schema.
@@ -126,11 +126,11 @@ Service `clamav` (image `clamav/clamav`) quét mọi tệp quản trị viên t�
 - Có mã độc: tệp bị xóa, người tải lên nhận thông báo lỗi, sự việc ghi vào **Nhật ký hoạt động** (thao tác *Chặn tệp có mã độc*).
 - Máy quét đang khởi động/lỗi: mặc định **từ chối** tệp (`CLAMAV_FAIL_OPEN=false`). Đặt `true` nếu muốn vẫn nhận tệp (không được quét) khi máy quét lỗi.
 - Cần khoảng 1–1,5GB RAM. Lần đầu chạy, `clamav` tải bộ nhận diện mất vài phút; sau đó tự cập nhật (freshclam). Bộ nhận diện lưu ở volume `clamdb`.
-- Trên máy lập trình, `clamav` không tự chạy: `docker compose --profile scan up -d clamav` rồi đặt `CLAMAV_HOST=clamav` trong `.env` và khởi động lại backend.
+- Trên máy lập trình, `clamav` không tự chạy: `docker compose -f deploy/docker/docker-compose.yml --profile scan up -d clamav` rồi đặt `CLAMAV_HOST=clamav` trong `deploy/docker/.env` và khởi động lại backend.
 
 Kiểm tra máy quét: trang quản trị › Sao lưu và bảo mật tệp (ô *Quét mã độc tệp tải lên*), hoặc
 
 ```bash
-docker compose -f docker-compose.server.yml ps clamav     # healthy = sẵn sàng
-docker compose -f docker-compose.server.yml logs --tail 20 clamav
+docker compose -f deploy/docker/docker-compose.server.yml ps clamav     # healthy = sẵn sàng
+docker compose -f deploy/docker/docker-compose.server.yml logs --tail 20 clamav
 ```

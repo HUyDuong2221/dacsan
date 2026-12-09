@@ -229,7 +229,7 @@ export default function Admin() {
             ) : cur.key === 'backups' ? (
               <BackupView token={token} onAuthError={logout} />
             ) : cur.key === 'outbox' ? (
-              <OutboxView token={token} onAuthError={logout} />
+              <OutboxView token={token} can={can} onAuthError={logout} />
             ) : cur.key === 'stats' ? (
               <StatsView token={token} onAuthError={logout} />
             ) : cur.key === 'audit' ? (

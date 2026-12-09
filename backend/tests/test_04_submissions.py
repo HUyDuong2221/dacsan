@@ -3,6 +3,7 @@ import os
 
 from app.security import reset_fails
 from helpers import A, DOCX, P, _form, _login
+from test_10_email import FakeSMTP, _smtp_on
 
 
 def test_submission_flow(client, auth):
@@ -82,4 +83,48 @@ def test_submission_rate_limit(client):
     reset_fails()
     codes = [client.post(f"{P}/submissions", data=_form(title=f"Bài số {i} chống spam"), files={"file": DOCX}).status_code for i in range(6)]
     assert codes == [201] * 5 + [429]
+    reset_fails()
+
+
+def test_submission_email(client, auth, monkeypatch):
+    reset_fails()
+    code = client.post(f"{P}/submissions", data=_form(), files={"file": DOCX}).json()["code"]
+    sid = next(x["id"] for x in client.get(f"{A}/submissions", headers=auth).json() if x["code"] == code)
+    url = f"{A}/submissions/{sid}/email"
+    mail = {"subject": "Đã nhận bài\nBcc: x@y.vn", "message": "Ban biên tập đã nhận được bài."}
+    assert client.post(url, json=mail).status_code == 401
+    assert client.post(url, headers=auth, json={"subject": "a", "message": "  "}).status_code == 422
+
+    # chưa cấu hình SMTP: lưu thư nhưng bài vẫn "Mới nhận"
+    r = client.post(url, headers=auth, json=mail).json()
+    assert r["email"]["status"] == "unconfigured" and r["submission"]["status"] == "new"
+    assert r["submission"]["note_public"] is None
+    first = r["email"]["id"]
+    assert client.post(f"{url}s/{first}/resend", headers=auth).status_code == 409  # vẫn chưa có SMTP
+
+    _smtp_on(monkeypatch)
+    # có SMTP rồi thì gửi lại được thư cũ và ghi nhận phản hồi
+    res = client.post(f"{url}s/{first}/resend", headers=auth)
+    assert res.status_code == 200 and res.json()["submission"]["status"] == "replied"
+    assert [m["status"] for m in client.get(f"{url}s", headers=auth).json()] == ["sent"]
+    assert client.post(f"{url}s/{first}/resend", headers=auth).status_code == 409  # đã gửi rồi
+    assert client.post(f"{url}s/999999/resend", headers=auth).status_code == 404
+    # SMTP lỗi: thư thất bại rồi gửi lại thành công
+    FakeSMTP.fail_send = True
+    bad = client.post(url, headers=auth, json=mail).json()["email"]["id"]
+    assert next(m for m in client.get(f"{url}s", headers=auth).json() if m["id"] == bad)["status"] == "failed"
+    FakeSMTP.fail_send = False
+    assert client.post(f"{url}s/{bad}/resend", headers=auth).status_code == 200
+    assert next(m for m in client.get(f"{url}s", headers=auth).json() if m["id"] == bad)["status"] == "sent"
+    r = client.post(url, headers=auth, json=mail)
+    assert r.status_code == 201, r.text
+    assert r.json()["submission"]["status"] == "replied"
+    msg = FakeSMTP.sent[-1]
+    assert msg["To"] == "tacgia@mail.vn" and msg["Subject"] == "Đã nhận bài Bcc: x@y.vn" and msg["Bcc"] is None
+    assert code in msg.get_body(("plain",)).get_content()
+    sent = client.get(f"{A}/submissions/{sid}/emails", headers=auth).json()
+    assert [m["status"] for m in sent] == ["sent", "sent", "sent"]
+    t = client.post(f"{P}/submissions/track", json={"email": "tacgia@mail.vn", "code": code}).json()
+    assert t["status_label"] == "Đã phản hồi" and t["note"] == mail["message"]
+    assert client.delete(f"{A}/submissions/{sid}", headers=auth).status_code == 204
     reset_fails()

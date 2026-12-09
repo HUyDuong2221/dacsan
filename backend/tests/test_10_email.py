@@ -210,3 +210,49 @@ def test_smtp_delivery_and_outbox(client, auth, monkeypatch):
         uid = next(u["id"] for u in client.get(f"{A}/users", headers=auth).json() if u["email"] == e)
         client.delete(f"{A}/users/{uid}", headers=auth)
     reset_fails()
+
+
+def test_smtp_config_on_web(client, auth, monkeypatch):
+    import os
+
+    reset_fails()
+    _smtp_on(monkeypatch)
+    url = f"{A}/mail-config/smtp"
+    body = {"host": "smtp.gmail.com", "port": 587, "security": "starttls", "user": "web@test.vn",
+            "password": "abcd efgh ijkl mnop", "sender": "web@test.vn", "site_url": "https://dacsan.test/",
+            "current_password": os.environ["ADMIN_PASSWORD"]}
+    assert client.get(url).status_code == 401
+    assert client.get(url, headers=auth).json()["source"] == "env"
+    assert client.put(url, headers=auth, json={**body, "current_password": "sai-mat-khau"}).status_code == 400
+    assert client.put(url, headers=auth, json={**body, "password": ""}).status_code == 422
+    assert client.put(url, headers=auth, json={**body, "site_url": "javascript:alert(1)"}).status_code == 422
+    try:
+        r = client.put(url, headers=auth, json=body)
+        assert r.status_code == 200, r.text
+        assert r.json()["source"] == "web" and r.json()["password_set"] and "abcd" not in r.text
+        from app.db import SessionLocal
+        from app.models import MailConfig
+        from app.services import mailer
+
+        with SessionLocal() as db:
+            assert "abcdefgh" not in db.get(MailConfig, 1).password_enc  # không lưu mật khẩu dạng thường
+        assert mailer.current().password == "abcdefghijklmnop"
+        assert mailer.site_url("/admin") == "https://dacsan.test/admin"
+        # không lộ qua API công khai
+        assert "smtp.gmail.com" not in client.get(f"{P}/site").text
+        # để trống mật khẩu: giữ cái cũ; đổi máy chủ thì phải nhập lại
+        assert client.put(url, headers=auth, json={**body, "password": ""}).status_code == 200
+        assert client.put(url, headers=auth, json={**body, "password": "", "host": "smtp.khac.vn"}).status_code == 422
+        client.post(f"{A}/outbox/test", headers=auth, json={"to": "nhan@test.vn"})
+        assert FakeSMTP.sent[-1]["From"].endswith("<web@test.vn>")
+        log = client.get(f"{A}/audit-logs", headers=auth, params={"entity": "mail-config"}).text
+        assert "smtp.gmail.com" in log and "abcdefgh" not in log
+        # biên tập viên không có quyền
+        client.post(f"{A}/users", headers=auth, json={"email": "bt-mail@t.vn", "password": "editor-pass-9", "role": "editor"})
+        _, h = _login(client, "bt-mail@t.vn", "editor-pass-9")
+        assert client.get(url, headers=h).status_code == 403
+        uid = next(u["id"] for u in client.get(f"{A}/users", headers=auth).json() if u["email"] == "bt-mail@t.vn")
+        client.delete(f"{A}/users/{uid}", headers=auth)
+    finally:
+        assert client.delete(url, headers=auth).json()["source"] == "env"
+    reset_fails()

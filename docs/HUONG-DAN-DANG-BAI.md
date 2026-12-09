@@ -188,13 +188,12 @@ Quy trình gợi ý: cộng tác viên nhập mục lục và toàn văn khi s�
 Người ngoài gửi bản thảo tại trang **/gui-bai** (nút **Gửi bài** trên thanh menu), không cần tài khoản: họ điền họ tên, email, tiêu đề, tóm tắt, chọn chuyên mục đề xuất, tải bản thảo (Word, PDF hoặc .odt, tối đa 20MB) và đánh dấu cam kết bản quyền. Sau khi gửi, tác giả nhận một **mã tra cứu** 8 ký tự và dùng mã cùng email để xem tình trạng tại **/gui-bai/theo-doi**.
 
 Ban biên tập xử lý ở thẻ **Bài gửi** (quản trị viên và biên tập viên):
-1. Bấm **Xử lý** ở dòng bài gửi để xem thông tin tác giả, tóm tắt và **tải bản thảo**.
-2. Đổi trạng thái bằng nút **Quyết định biên tập**: chọn quyết định và nhập **ghi chú (bắt buộc)**. Thứ tự xử lý: Mới nhận → Đang xét duyệt → Phân công phản biện → Chấp nhận / Yêu cầu sửa / Từ chối → Đã nhận đăng. Hộp thoại chỉ hiện các bước được phép từ trạng thái hiện tại.
-3. Thẻ **Phản biện**: bấm **+ Phân công phản biện**, nhập họ tên, email và hạn. Hệ thống tạo một **liên kết phản biện** và chỉ hiện liên kết này một lần: hãy sao chép và gửi cho phản biện viên (hệ thống chưa tự gửi email). Mất liên kết thì bấm **Liên kết mới** (liên kết cũ hết hiệu lực). **Nhắc hạn** ghi nhận lần nhắc; việc liên hệ phản biện viên vẫn làm thủ công. Khi phản biện viên nộp phiếu, bấm **Xem phiếu** để đọc khuyến nghị (Chấp nhận đăng / Sửa nhỏ / Sửa lớn / Từ chối) và nhận xét.
-4. Phản biện viên mở liên kết, nhận hoặc từ chối phản biện, tải bản thảo và nộp phiếu. Họ không cần tài khoản và không thấy thông tin tác giả.
-5. Thẻ **Lịch sử**: mọi lần đổi trạng thái, phân công, nhắc hạn, nộp phiếu, kèm thời điểm, người thực hiện và ghi chú.
-6. Viết **Phản hồi gửi tác giả** (tác giả thấy khi tra cứu) và **Ghi chú nội bộ** (chỉ ban biên tập thấy) ở thẻ **Thông tin**.
-7. Bài **Đã nhận đăng**: ở thẻ **Thông tin**, bấm **Đưa vào mục lục**, chọn một số **chưa công bố**, chuyên mục (tự chọn sẵn nếu trùng tên chuyên mục tác giả đề xuất) và số trang (có thể để trống). Hệ thống tạo sẵn dòng mục lục với tiêu đề và tên tác giả, ghi vào lịch sử bài. Sau đó liên hệ tác giả lấy bản cuối, vào mục lục của số để bổ sung số trang, tóm tắt, toàn văn (Bước 3). Bài chỉ hiện trên trang công khai khi số được công bố. Mỗi bài chỉ đưa vào mục lục một lần; nếu xóa dòng mục lục đó thì nút xuất hiện lại.
+1. Bấm **Xem** ở dòng bài gửi để xem thông tin tác giả, tóm tắt và **tải bản thảo**.
+2. Ở khung **Gửi email cho tác giả**, sửa tiêu đề, nội dung rồi bấm **Gửi email**. Thư tự thêm lời chào, tên bài, mã tra cứu và liên kết tra cứu. Bài chuyển sang **Đã phản hồi**, và tác giả thấy nội dung thư khi tra cứu.
+3. Mục **Email đã gửi** cho biết thư đã đi hay bị lỗi (bấm **Tải lại** để cập nhật). Máy chủ chưa cấu hình SMTP thì thư **chưa được gửi**, bài vẫn ở trạng thái **Mới nhận**.
+4. **Ghi chú nội bộ** chỉ ban biên tập thấy.
 
-Lưu ý: hệ thống **chưa tự gửi email** cho tác giả; hãy liên hệ qua email trong thông tin bài gửi hoặc nhắn tác giả vào trang tra cứu. Bản thảo được lưu riêng, không có đường dẫn công khai, chỉ người có quyền tải được. Xóa bài gửi (chỉ quản trị viên) sẽ xóa cả bản thảo.
+Phần xét duyệt, phản biện và đưa bài vào mục lục tạm thời chưa dùng trên giao diện.
+
+Bản thảo được lưu riêng, không có đường dẫn công khai, chỉ người có quyền tải được. Xóa bài gửi (chỉ quản trị viên) sẽ xóa cả bản thảo.
 
