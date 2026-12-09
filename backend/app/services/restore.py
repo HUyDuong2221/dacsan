@@ -1,6 +1,6 @@
 """Khôi phục dữ liệu từ bản sao lưu (phần của backend).
 
-Backend không tự khôi phục: nó ghi tệp yêu cầu vào BACKUP_DIR, container `backup` (backup/backup.sh) thực hiện.
+Backend không tự khôi phục: nó ghi tệp yêu cầu vào BACKUP_DIR, container `backup` (deploy/docker/backup/backup.sh) thực hiện.
 Các tệp trao đổi trong BACKUP_DIR:
   .restore              backend ghi: dòng 1 = mã yêu cầu (epoch giây), dòng 2 = tên bản sao lưu
   restore-by.json       backend ghi: ai yêu cầu (để ghi nhật ký vào DB sau khi khôi phục)

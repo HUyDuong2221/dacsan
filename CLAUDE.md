@@ -6,7 +6,9 @@ Vietnamese-language site for a digitized science magazine (Đặc san KH&PT Đà
 
 ## Commands
 
-Full stack (Docker; copy `.env.example` to `.env` first):
+All deployment files live in `deploy/` ([deploy/README.md](deploy/README.md)): `deploy/docker/` (compose files, Dockerfiles, backup container, `.env`), `deploy/linux/` and `deploy/windows/` (non-Docker deploy and backup scripts). A new env setting must be added to both compose files, both `.env*.example` files and both non-Docker deploy scripts.
+
+Full stack (Docker; run in `deploy/docker/`, copy `.env.example` to `.env` there first):
 ```bash
 docker compose up -d --build        # web :3000, Swagger :8000/docs, admin :3000/admin
 docker compose exec backend python -m pytest -q
@@ -15,9 +17,10 @@ Host ports come from `WEB_PORT`/`BACKEND_PORT` in `.env` (defaults 3000/8000). A
 
 Admin API scripting: `POST /api/v1/admin/auth/login` with `{email, password}` returns `{"token": ...}`; send it as `Authorization: Bearer <token>`. Uploads go to `POST /api/v1/admin/upload` (multipart field `file`) and return `{"url": "/media/..."}`.
 
-There are two compose files:
+There are three compose files:
 - The two files use different project names (`dacsan-dev` vs `dacsan`) so their named volumes never collide. Never suggest `docker compose down -v` without first confirming which machine it runs on: it permanently deletes the DB, media and private volumes (this already wiped a developer's local data once).
 - `docker-compose.yml` is **local dev only**. It bind-mounts `backend/app`, `backend/tests` and `frontend/`, and runs `uvicorn --reload` plus `next dev` (frontend image built only to the `deps` stage). Code edits apply without rebuilding. Backend restarts on file changes, which re-runs `init_db()`.
+- `docker-compose.production.yml` is production (project `dacsan-prod`): Caddy terminates HTTPS and is the only published service; template `.env.production.example`. A service or env change must go into all three compose files.
 - `docker-compose.server.yml` is for the dev/staging server. It uses built images (frontend `run` stage = `next build` standalone), mounts no code, and keeps the DB port closed. It requires `POSTGRES_PASSWORD`/`JWT_SECRET`/`ADMIN_*` in `.env` (template: `.env.server.example`). Deploy with `docker compose -f docker-compose.server.yml up -d --build`.
 
 Backend tests run on SQLite (no Postgres needed) from `backend/`:
@@ -39,6 +42,7 @@ Settings (`Setting` key/value rows, edited in admin Giao diện › "Thông tin 
   - `components/` is split by area: `admin/` (admin screens; `resources.ts` holds the admin menu groups, icons, per-permission tabs (`TAB_PERMS`) and every `ResourceDef`), `site/` (public chrome and forms: `SiteNav`, `Footer`, `BannerSlider`, `ChatWidget`, `PreviewBar`, `TrackView`, `SubmitForm`, `ReviewForm`, lists), `reader/` (`IssueBrowser`, `ArticleReader`, `PdfReader`, `IssueTile`, `Parts`…), `ui/` (`Portal`). Each component's CSS sits next to it. Cross-cutting helpers live in `lib/` (`api`, `menu`, `banners`, `preview`, `track`).
 - **backend/**: FastAPI + SQLAlchemy 2 (sync) + Pydantic settings (`app/config.py`, env-driven). Routers (`app/routers/`): `public` (`/api/v1/public`); admin side (`/api/v1/admin`): `accounts` (all `/auth/*`: login, me, change/forgot/reset password, self-registration), `roles` (role management), `admin` (content resources built with the CRUD factory + field merge, subscribers, preview link), `media` (uploads, image libraries, `media_path`/`pdf_page_count`), `toc_import` (TOC from PDF), `audit_logs`, `users`, `stats`, `mail`, `backups`; `submissions`, `reviews`, `stats`, `mail` also have public routers. Shared services live in `app/services/` (`audit`, `mailer`, `scanner`, `toc`, `util`).
   - Submission workflow:
+    - Current scope (admin UI): view a submission, download the manuscript, email the author (`POST submissions/{id}/email`, permission `submissions.decide`; kind `submission_reply`; `new` → `replied` only when SMTP is configured). Decision, review and TOC-entry APIs below are kept and tested but have no admin UI.
     - Status changes go only through `POST submissions/{id}/decision`. It needs a note, and the target must be allowed by `SUBMISSION_TRANSITIONS` in `models.py`. `PUT` rejects status changes.
     - Every change and event (assignment, reminder, review submitted) is written to `submission_history` via `add_history()`.
     - Reviewers are external, with no account. They use `/phan-bien/<token>` → `public/reviews/{token}`. Only the token's sha256 is stored, and the plain token is returned once on assign or relink. The reviewer view must not expose author identity.
@@ -80,7 +84,8 @@ Settings (`Setting` key/value rows, edited in admin Giao diện › "Thông tin 
 - **Real client IP**: the browser reaches the backend through the Next rewrite, so `request.client.host` is the frontend container for everyone, and Next 14 rewrites do not add `X-Forwarded-For`. `client_ip()` trusts `X-Forwarded-For` only when the request comes from a private/loopback address and takes the `FORWARDED_HOPS`-th entry from the right, so it relies on a reverse proxy in front (nginx `$proxy_add_x_forwarded_for`, Caddy) writing the real IP. Without one, set `FORWARDED_HOPS=0`. Failed logins are also limited per account (`account_limiter`).
 - **Email** (`app/services/mailer.py`):
   - `queue()` writes an `EmailOutbox` row inside the request transaction. After commit, the handler schedules `mailer.deliver(ids)` with FastAPI `BackgroundTasks`; it sends over SMTP with its own session.
-  - If `SMTP_HOST`/`SMTP_FROM` are unset, rows stay `unconfigured`; admins see them under "Hộp thư đi" (`routers/mail.py`).
+  - SMTP config: the `mail_config` row (Alembic `0015`, form in admin "Hộp thư đi", permission `mail.config`, password Fernet-encrypted with a key derived from `JWT_SECRET`) overrides the `SMTP_*`/`SITE_URL` env vars; always read it through `mailer.current()`, never `settings.smtp_*`. Do not move it into `Setting` (the public API returns that whole table).
+  - If neither source is configured, rows stay `unconfigured`; admins see them under "Hộp thư đi" (`routers/mail.py`).
   - Use `mailer.render()` for bodies: it escapes everything for HTML. `queue()` strips newlines from subjects to block header injection.
   - Links in emails are built with `mailer.site_url()` (`SITE_URL`).
   - Flows:
@@ -90,7 +95,7 @@ Settings (`Setting` key/value rows, edited in admin Giao diện › "Thông tin 
   - All of these columns come from Alembic `0007` (`0008` backfills `Issue.notified_at`).
   - Tests replace `smtplib.SMTP` with a fake (`FakeSMTP` in `tests/test_10_email.py`).
 - **Backups and malware scanning**: details are in [docs/SAO-LUU.md](docs/SAO-LUU.md).
-  - The `backup` compose service (`backup/backup.sh`, postgres:16-alpine) writes `dacsan-*.tar.gz` files to the `backups` volume. Each holds `db.dump` (`pg_dump -Fc`), `media/` and `private/`. It runs weekly (`BACKUP_DAY`/`BACKUP_AT`, catching up a missed slot), and also when the backend creates `/backups/.request`; archives older than `BACKUP_KEEP_DAYS` (60) are deleted after a successful run.
+  - The `backup` compose service (`deploy/docker/backup/backup.sh`, postgres:16-alpine) writes `dacsan-*.tar.gz` files to the `backups` volume. Each holds `db.dump` (`pg_dump -Fc`), `media/` and `private/`. It runs weekly (`BACKUP_DAY`/`BACKUP_AT`, catching up a missed slot), and also when the backend creates `/backups/.request`; archives older than `BACKUP_KEEP_DAYS` (60) are deleted after a successful run.
   - `routers/backups.py` lists backups and serves downloads through a 5-minute signed link (JWT `purpose: "backup"`). Downloads are audited with `audit.record()`, because the middleware only logs write methods.
   - Restore from admin (`POST backups/{name}/restore`, admin only, re-checks the password): the backend only writes `/backups/.restore`; `backup.sh` takes a safety backup (without pruning), loads the dump into `<db>_restore`, copies files (never deletes newer ones; the backup service mounts `media`/`private` read-write) and renames the databases. The two sides talk through JSON state files described in `services/restore.py`. A thread started in `lifespan` then reruns `init_db()` and writes the audit row. Sessions issued before the swap are rejected (`iat` vs `restore.revoked_before()`). The shell side has no automated test: rehearse changes on a throwaway compose project (`-p <other-name>`), never on the dev or server volumes.
   - Maintenance mode covers both backup (marker `/backups/.running`, or a request less than 2 minutes old) and restore: `restore.maintenance()` makes `MaintenanceMiddleware` answer 503 to every write under `/api/` and feeds `GET public/maintenance` (no DB access). The frontend `middleware.ts` rewrites every page to `/bao-tri`, and `components/site/Maintenance.tsx` (root layout) covers already-open tabs; call `checkMaintenance()` after any action that starts maintenance.

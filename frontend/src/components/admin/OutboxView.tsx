@@ -1,6 +1,8 @@
 'use client';
 import { Fragment, useEffect, useState } from 'react';
 import { adm } from './ResourceManager';
+import MailConfig from './MailConfig';
+import type { Can } from './resources';
 
 const STEP = 50;
 const TONE: Record<string, string> = { pending: '#0B4F9C', sent: '#0e7a4b', failed: '#c8372d', unconfigured: '#b26a00' };
@@ -13,7 +15,7 @@ function fmtDT(iso?: string | null) {
 }
 
 /** Hệ thống › Hộp thư đi: trạng thái cấu hình SMTP, gửi thư thử, danh sách thư, xem nội dung, gửi lại. */
-export default function OutboxView({ token, onAuthError }: { token: string; onAuthError: () => void }) {
+export default function OutboxView({ token, can, onAuthError }: { token: string; can: Can; onAuthError: () => void }) {
   const [cfg, setCfg] = useState<any>(null);
   const [data, setData] = useState<any>({ total: 0, items: [], counts: {}, statuses: [], kinds: [] });
   const [items, setItems] = useState<any[]>([]);
@@ -86,10 +88,14 @@ export default function OutboxView({ token, onAuthError }: { token: string; onAu
             <><b>Đã cấu hình gửi email</b> qua {cfg.host}:{cfg.port} ({cfg.security}), địa chỉ gửi {cfg.from}. Link trong email trỏ về {cfg.site_url}.</>
           ) : (
             <><b>Chưa cấu hình gửi email.</b> Mọi thư (đặt lại mật khẩu, duyệt tài khoản, xác nhận đăng ký, thư báo số mới) vẫn được lưu ở đây nhưng chưa gửi đi.
-              Quản trị máy chủ cần đặt <code>SMTP_HOST</code>, <code>SMTP_PORT</code>, <code>SMTP_USER</code>, <code>SMTP_PASSWORD</code>, <code>SMTP_FROM</code>,{' '}
-              <code>SMTP_SECURITY</code> và <code>SITE_URL</code> trong file <code>.env</code> rồi khởi động lại backend. Link trong email hiện trỏ về {cfg.site_url}.</>
+              Người có quyền cấu hình gửi email nhập ở nút <b>Cấu hình SMTP</b> bên dưới (hoặc quản trị máy chủ đặt <code>SMTP_*</code> trong file <code>.env</code>).
+              Link trong email hiện trỏ về {cfg.site_url}.</>
           )}
         </div>
+      )}
+
+      {can('mail.config') && (
+        <MailConfig token={token} onAuthError={onAuthError} onSaved={() => adm('/outbox/config', token).then(setCfg).catch(fail)} />
       )}
 
       <form className="form" onSubmit={test} style={{ gridTemplateColumns: '1fr auto', alignItems: 'end', padding: 16 }}>

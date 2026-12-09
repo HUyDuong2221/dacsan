@@ -1,5 +1,6 @@
 # Cấu hình chạy trên server dev (build sẵn image, không mount code, không hot reload).
-# Dùng:   cp .env.server.example .env   (rồi sửa mật khẩu/secret)
+# Dùng (trong thư mục deploy/docker):
+#         cp .env.server.example .env   (rồi sửa mật khẩu/secret)
 #         docker compose -f docker-compose.server.yml up -d --build
 # Cập nhật code mới: git pull && docker compose -f docker-compose.server.yml up -d --build
 # File docker-compose.yml còn lại chỉ dùng cho máy lập trình (mount code + hot reload).
@@ -23,7 +24,9 @@ services:
     # không mở cổng ra ngoài: chỉ backend truy cập qua mạng nội bộ của compose
 
   backend:
-    build: ./backend
+    build:
+      context: ../../backend
+      dockerfile: ../deploy/docker/backend/Dockerfile
     restart: unless-stopped
     depends_on:
       db:
@@ -56,7 +59,7 @@ services:
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
 
-  # Sao lưu hằng tuần: DB + media + private -> volume backups (xem backup/backup.sh, docs/SAO-LUU.md).
+  # Sao lưu hằng tuần: DB + media + private -> volume backups (xem deploy/docker/backup/backup.sh, docs/SAO-LUU.md).
   # Volume backups nằm CÙNG máy: hãy định kỳ tải bản sao lưu về nơi khác (admin > Hệ thống > Sao lưu).
   backup:
     build: ./backup
@@ -89,7 +92,8 @@ services:
 
   frontend:
     build:
-      context: ./frontend
+      context: ../../frontend
+      dockerfile: ../deploy/docker/frontend/Dockerfile
       target: run   # image production: `next build` + node server.js
       args:
         API_INTERNAL_URL: http://backend:8000

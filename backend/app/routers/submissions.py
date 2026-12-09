@@ -1,5 +1,8 @@
 """Gửi bài cho Đặc san: biểu mẫu công khai + tra cứu tiến độ + xử lý của ban biên tập.
 
+Giao diện quản trị hiện chỉ dùng: xem bài, tải bản thảo, gửi email cho tác giả. API quyết định biên tập, phản biện,
+đưa vào mục lục vẫn giữ để bật lại sau.
+
 Bản thảo lưu ở private_dir (không nằm trong /media nên không truy cập công khai),
 chỉ người có quyền xem bài gửi tải được qua API có đăng nhập.
 """
@@ -7,17 +10,17 @@ import os
 import re
 import secrets
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..services import scanner
+from ..services import audit, mailer, scanner
 from ..config import settings
 from ..db import get_db
-from ..models import (SUBMISSION_STATUSES, SUBMISSION_TRANSITIONS, Field, Issue, Submission, SubmissionHistory,
-                      TocEntry, User)
+from ..models import (EMAIL_STATUSES, SUBMISSION_STATUSES, SUBMISSION_TRANSITIONS, EmailOutbox, Field, Issue,
+                      Submission, SubmissionHistory, TocEntry, User)
 from ..security import client_ip, require, submit_limiter, track_limiter
 from ..services.util import slugify
 
@@ -202,6 +205,58 @@ def decide(sid: int, body: DecisionIn, db: Session = Depends(get_db), user: User
     add_history(s, body.status, note[:5000], user)
     db.commit()
     return sub_dict(s)
+
+
+class EmailIn(BaseModel):
+    subject: str
+    message: str
+
+
+def _mail_dict(r: EmailOutbox) -> dict:
+    return {
+        "id": r.id, "subject": r.subject, "message": (r.meta or {}).get("message", ""), "status": r.status,
+        "status_label": EMAIL_STATUSES.get(r.status, r.status), "error": r.error,
+        "created_at": _dt(r.created_at), "sent_at": _dt(r.sent_at),
+    }
+
+
+@admin_router.get("/{sid}/emails")
+def list_emails(sid: int, db: Session = Depends(get_db)):
+    """Các email đã gửi cho tác giả của bài này (mới nhất trước)."""
+    s = db.get(Submission, sid)
+    if not s:
+        raise HTTPException(404, "Không tìm thấy bài gửi")
+    rows = db.scalars(select(EmailOutbox).where(EmailOutbox.kind == "submission_reply", EmailOutbox.to_email == s.email)
+                      .order_by(EmailOutbox.id.desc()))
+    # so thêm mã bài: id bài đã xóa có thể được cấp lại
+    return [_mail_dict(r) for r in rows if (r.meta or {}).get("submission_code") == s.code]
+
+
+@admin_router.post("/{sid}/email", status_code=201)
+def send_email(sid: int, body: EmailIn, request: Request, bg: BackgroundTasks, db: Session = Depends(get_db),
+               user: User = DECIDE):
+    """Gửi email thông báo cho tác giả. Chưa cấu hình SMTP thì thư chỉ lưu ở Hộp thư đi: trạng thái bài và phần
+    tác giả thấy khi tra cứu không đổi."""
+    s = db.get(Submission, sid)
+    if not s:
+        raise HTTPException(404, "Không tìm thấy bài gửi")
+    subject, message = " ".join(body.subject.split()), body.message.strip()
+    if not subject or len(subject) > 300:
+        raise HTTPException(422, "Tiêu đề email cần từ 1 đến 300 ký tự")
+    if not message or len(message) > 5000:
+        raise HTTPException(422, "Nội dung email cần từ 1 đến 5000 ký tự")
+    text, page = mailer.render(db, "Thông báo về bài gửi", [
+        f"Kính gửi {s.name},", message, f"Bài viết: {s.title}\nMã tra cứu: {s.code}",
+    ], ("Tra cứu bài gửi", mailer.site_url("/gui-bai/theo-doi")))
+    row = mailer.queue(db, s.email, subject, text, "submission_reply", page,
+                       meta={"submission_code": s.code, "message": message})
+    if mailer.configured(db):
+        s.note_public = message
+        add_history(s, "replied" if s.status == "new" else s.status, f"Gửi email cho tác giả: {subject}", user)
+    audit.note(request, f"{s.email}: {subject}")
+    db.commit()
+    bg.add_task(mailer.deliver, [row.id])
+    return {"email": _mail_dict(row), "submission": sub_dict(s)}
 
 
 class TocEntryIn(BaseModel):

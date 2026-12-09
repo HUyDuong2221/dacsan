@@ -11,7 +11,10 @@ Website đọc toàn văn đặc san số hóa. Frontend và backend tách riên
 
 ## Chạy (Docker trong WSL)
 
+Mọi tệp triển khai (Docker, Linux, Windows) nằm trong `deploy/`: xem [deploy/README.md](deploy/README.md). Các lệnh `docker compose` dưới đây chạy trong thư mục `deploy/docker`.
+
 ```bash
+cd deploy/docker
 cp .env.example .env        # sửa JWT_SECRET, ADMIN_PASSWORD
 docker compose up -d --build
 ```
@@ -42,14 +45,14 @@ Vai trò lưu ở bảng `roles` (bảng cha của `users`), mỗi vai trò là 
 ## Test
 
 ```bash
-docker compose exec backend python -m pytest -q     # chạy trên SQLite
+docker compose -f deploy/docker/docker-compose.yml exec backend python -m pytest -q     # chạy trên SQLite
 cd frontend && npm install && npm run typecheck && npm run build
 ```
 
 ## Chưa làm / lưu ý
 
-- Migration: bảng mới dùng Alembic (`backend/app/migrations`, revision `0001_baseline` là mốc schema cũ). `init_db()` tự chạy `alembic upgrade head` khi khởi động; xem trạng thái bằng `docker compose exec backend alembic current`. Các bảng cũ vẫn tạo bằng `create_all` + `ALTER` thủ công trong `init_db()`.
-- Email: cấu hình `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_SECURITY` (starttls|ssl|none) và `SITE_URL` (địa chỉ website, dùng tạo link trong thư) trong `.env`. Chưa cấu hình thì thư chỉ lưu ở admin › Hộp thư đi. Thư mời/nhắc hạn phản biện và thư cho tác giả chưa nối vào bộ gửi (TODO trong `routers/reviews.py`).
+- Migration: bảng mới dùng Alembic (`backend/app/migrations`, revision `0001_baseline` là mốc schema cũ). `init_db()` tự chạy `alembic upgrade head` khi khởi động; xem trạng thái bằng `docker compose exec backend alembic current` (trong `deploy/docker`). Các bảng cũ vẫn tạo bằng `create_all` + `ALTER` thủ công trong `init_db()`.
+- Email: cấu hình `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_SECURITY` (starttls|ssl|none) và `SITE_URL` (địa chỉ website, dùng tạo link trong thư) trong `.env`. Chưa cấu hình thì thư chỉ lưu ở admin › Hộp thư đi. Cũng nhập được trực tiếp ở admin › Hộp thư đi › Cấu hình SMTP (quyền `mail.config`); cấu hình trên web được ưu tiên hơn `.env`. Thư cho tác giả bài gửi được gửi tay từ admin › Bài gửi. Thư mời/nhắc hạn phản biện chưa nối vào bộ gửi (TODO trong `routers/reviews.py`).
 - Giới hạn đăng nhập sai (theo IP và theo tài khoản), gửi bài, chống đếm lặp lượt xem dùng **IP thật của người dùng** lấy từ `X-Forwarded-For`. Trình duyệt đi qua Next.js nên backend chỉ thấy IP container frontend; vì vậy **reverse proxy phía trước phải ghi IP vào `X-Forwarded-For`** (nginx: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`; Caddy làm sẵn). Không có reverse proxy thì đặt `FORWARDED_HOPS=0` (mọi người dùng chung một giới hạn).
 - **Sao lưu**: service `backup` tạo bản sao lưu hằng tuần (DB + media + bản thảo) vào volume `backups`, tự xóa bản cũ quá 60 ngày, quản trị viên khôi phục được ngay từ trang quản trị; **quét mã độc**: service `clamav` quét mọi tệp tải lên. Cấu hình, đưa bản sao lưu ra ngoài máy chủ và **khôi phục**: [docs/SAO-LUU.md](docs/SAO-LUU.md).
 - Giới hạn đăng nhập sai lưu trong bộ nhớ (1 instance). Token admin lưu `localStorage`.

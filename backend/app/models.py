@@ -148,6 +148,7 @@ class Activity(Stamped, Base):
 # Giữ nguyên các mã cũ (dữ liệu đã có không phải đổi); "accepted" vẫn là trạng thái cuối "Đã nhận đăng".
 SUBMISSION_STATUSES = {
     "new": "Mới nhận",
+    "replied": "Đã phản hồi",  # đã gửi email cho tác giả (POST submissions/{id}/email)
     "reviewing": "Đang xét duyệt",
     "in_review": "Phân công phản biện",
     "approved": "Chấp nhận",
@@ -159,6 +160,7 @@ SUBMISSION_STATUSES = {
 # Trạng thái được phép chuyển tới từ mỗi trạng thái (quyết định biên tập).
 SUBMISSION_TRANSITIONS = {
     "new": ["reviewing", "rejected"],
+    "replied": ["reviewing", "rejected"],
     "reviewing": ["in_review", "approved", "revision", "rejected"],
     "in_review": ["approved", "revision", "rejected", "reviewing"],
     "revision": ["reviewing", "rejected"],  # tác giả gửi bản sửa thì xét duyệt lại
@@ -382,6 +384,7 @@ EMAIL_STATUSES = {"pending": "Đang chờ gửi", "sent": "Đã gửi", "failed"
 EMAIL_KINDS = {
     "reset_password": "Đặt lại mật khẩu", "register_admin": "Báo có đăng ký tài khoản", "account_approved": "Tài khoản được duyệt",
     "subscribe_confirm": "Xác nhận đăng ký nhận tin", "new_issue": "Thư báo số mới", "test": "Thư thử",
+    "submission_reply": "Phản hồi bài gửi",
 }
 
 
@@ -402,6 +405,23 @@ class EmailOutbox(Base):
     meta: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # ví dụ {"unsubscribe": url}
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class MailConfig(Base):
+    """Cấu hình SMTP nhập ở trang quản trị (một dòng, id = 1); có dòng này thì thay cho SMTP_* trong .env.
+    Không để ở bảng settings vì API công khai trả toàn bộ bảng đó."""
+
+    __tablename__ = "mail_config"
+    __table_args__ = {"info": ALEMBIC_INFO}
+    id: Mapped[int] = mapped_column(primary_key=True)
+    host: Mapped[str] = mapped_column(String(255))
+    port: Mapped[int] = mapped_column(Integer)
+    security: Mapped[str] = mapped_column(String(10))
+    username: Mapped[str] = mapped_column(String(255), default="")
+    password_enc: Mapped[str] = mapped_column(Text, default="")  # mã hóa bằng khóa suy từ JWT_SECRET
+    sender: Mapped[str] = mapped_column(String(255))
+    site_url: Mapped[str] = mapped_column(String(300), default="")  # trống: dùng SITE_URL trong .env
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
 class Setting(Base):

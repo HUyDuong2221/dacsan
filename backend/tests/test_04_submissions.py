@@ -3,6 +3,7 @@ import os
 
 from app.security import reset_fails
 from helpers import A, DOCX, P, _form, _login
+from test_10_email import FakeSMTP, _smtp_on
 
 
 def test_submission_flow(client, auth):
@@ -82,4 +83,33 @@ def test_submission_rate_limit(client):
     reset_fails()
     codes = [client.post(f"{P}/submissions", data=_form(title=f"Bài số {i} chống spam"), files={"file": DOCX}).status_code for i in range(6)]
     assert codes == [201] * 5 + [429]
+    reset_fails()
+
+
+def test_submission_email(client, auth, monkeypatch):
+    reset_fails()
+    code = client.post(f"{P}/submissions", data=_form(), files={"file": DOCX}).json()["code"]
+    sid = next(x["id"] for x in client.get(f"{A}/submissions", headers=auth).json() if x["code"] == code)
+    url = f"{A}/submissions/{sid}/email"
+    mail = {"subject": "Đã nhận bài\nBcc: x@y.vn", "message": "Ban biên tập đã nhận được bài."}
+    assert client.post(url, json=mail).status_code == 401
+    assert client.post(url, headers=auth, json={"subject": "a", "message": "  "}).status_code == 422
+
+    # chưa cấu hình SMTP: lưu thư nhưng bài vẫn "Mới nhận"
+    r = client.post(url, headers=auth, json=mail).json()
+    assert r["email"]["status"] == "unconfigured" and r["submission"]["status"] == "new"
+    assert r["submission"]["note_public"] is None
+
+    _smtp_on(monkeypatch)
+    r = client.post(url, headers=auth, json=mail)
+    assert r.status_code == 201, r.text
+    assert r.json()["submission"]["status"] == "replied"
+    msg = FakeSMTP.sent[-1]
+    assert msg["To"] == "tacgia@mail.vn" and msg["Subject"] == "Đã nhận bài Bcc: x@y.vn" and msg["Bcc"] is None
+    assert code in msg.get_body(("plain",)).get_content()
+    sent = client.get(f"{A}/submissions/{sid}/emails", headers=auth).json()
+    assert [m["status"] for m in sent] == ["sent", "unconfigured"]
+    t = client.post(f"{P}/submissions/track", json={"email": "tacgia@mail.vn", "code": code}).json()
+    assert t["status_label"] == "Đã phản hồi" and t["note"] == mail["message"]
+    assert client.delete(f"{A}/submissions/{sid}", headers=auth).status_code == 204
     reset_fails()

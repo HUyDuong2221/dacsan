@@ -1,4 +1,4 @@
-"""Email: hộp thư đi (admin); đăng ký / xác nhận / hủy nhận tin (công khai).
+"""Email: hộp thư đi và cấu hình SMTP (admin); đăng ký / xác nhận / hủy nhận tin (công khai).
 Thư báo số mới gửi tự động khi công bố số: services/newsletter.py."""
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel
@@ -6,10 +6,9 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from ..services import audit, mailer
-from ..config import settings
 from ..db import get_db
-from ..models import EMAIL_KINDS, EMAIL_STATUSES, EmailOutbox, Subscriber
-from ..security import client_ip, require, subscribe_limiter
+from ..models import EMAIL_KINDS, EMAIL_STATUSES, EmailOutbox, MailConfig, Subscriber, User
+from ..security import client_ip, require, restore_limiter, subscribe_limiter, verify_password
 from .users import EMAIL_RE
 
 admin_router = APIRouter()
@@ -34,12 +33,94 @@ def outbox_dict(r: EmailOutbox, full: bool = False) -> dict:
 
 # ---------- hộp thư đi ----------
 @admin_router.get("/outbox/config", dependencies=[OUTBOX])
-def outbox_config():
+def outbox_config(db: Session = Depends(get_db)):
+    c = mailer.current(db)
     return {
-        "configured": mailer.configured(), "host": settings.smtp_host, "port": settings.smtp_port,
-        "security": settings.smtp_security, "from": settings.smtp_from, "user_set": bool(settings.smtp_user),
-        "site_url": settings.site_url,
+        "configured": c.ready, "host": c.host, "port": c.port, "security": c.security, "from": c.sender,
+        "user_set": bool(c.user), "site_url": c.site_url, "source": c.source,
     }
+
+
+# ---------- cấu hình SMTP nhập trên web ----------
+MAIL_CONFIG = require("mail.config")
+SECURITY_MODES = ("starttls", "ssl", "none")
+
+
+def smtp_dict(db: Session) -> dict:
+    """Không bao giờ trả mật khẩu."""
+    c = mailer.current(db)
+    return {
+        "source": c.source, "host": c.host, "port": c.port, "security": c.security, "user": c.user, "sender": c.sender,
+        "site_url": c.site_url, "password_set": bool(c.password), "password_error": c.password_error,
+    }
+
+
+@admin_router.get("/mail-config/smtp", dependencies=[Depends(MAIL_CONFIG)])
+def get_smtp(db: Session = Depends(get_db)):
+    return smtp_dict(db)
+
+
+class SmtpIn(BaseModel):
+    host: str
+    port: int
+    security: str
+    user: str = ""
+    password: str = ""  # để trống: giữ mật khẩu đã lưu
+    sender: str
+    site_url: str = ""
+    current_password: str  # mật khẩu tài khoản đang đăng nhập
+
+
+@admin_router.put("/mail-config/smtp")
+def save_smtp(body: SmtpIn, request: Request, db: Session = Depends(get_db), me: User = Depends(MAIL_CONFIG)):
+    host, user, sender = body.host.strip(), body.user.strip(), body.sender.strip()
+    url, password = body.site_url.strip().rstrip("/"), body.password.strip()
+    if not host or len(host) > 255 or not host.isprintable() or " " in host:
+        raise HTTPException(422, "Máy chủ SMTP không hợp lệ")
+    if not 1 <= body.port <= 65535:
+        raise HTTPException(422, "Cổng phải từ 1 đến 65535")
+    if body.security not in SECURITY_MODES:
+        raise HTTPException(422, "Kiểu bảo mật không hợp lệ")
+    if len(user) > 255 or not user.isprintable() or len(password) > 500:
+        raise HTTPException(422, "Tài khoản hoặc mật khẩu SMTP không hợp lệ")
+    if not EMAIL_RE.match(sender) or len(sender) > 255 or not sender.isprintable():
+        raise HTTPException(422, "Địa chỉ gửi không phải email hợp lệ")
+    if url and (not url.startswith(("http://", "https://")) or len(url) > 300 or not url.isprintable() or " " in url):
+        raise HTTPException(422, "Địa chỉ website phải bắt đầu bằng http:// hoặc https://")
+    if host.lower() == "smtp.gmail.com":
+        password = password.replace(" ", "")  # mật khẩu ứng dụng của Google hiển thị theo nhóm 4 ký tự
+
+    key = f"mail:{me.id}"
+    restore_limiter.check(key)
+    if not verify_password(body.current_password, me.password_hash):  # không trả 401: trang quản trị sẽ đăng xuất
+        restore_limiter.record(key)
+        raise HTTPException(400, "Mật khẩu đăng nhập của bạn không đúng")
+
+    row = db.get(MailConfig, 1)
+    # mật khẩu đã lưu chỉ được dùng lại với đúng máy chủ và tài khoản cũ, không gửi nó sang nơi khác
+    same_server = row is not None and (row.host, row.port, row.security, row.username) == (host, body.port, body.security, user)
+    if user and not password and not (same_server and row.password_enc and not mailer.current(db).password_error):
+        raise HTTPException(422, "Vui lòng nhập mật khẩu SMTP")
+    password_enc = mailer.encrypt(password) if password else (row.password_enc if same_server else "")
+    if not row:
+        row = MailConfig(id=1)
+        db.add(row)
+    row.host, row.port, row.security, row.username = host, body.port, body.security, user
+    row.password_enc, row.sender, row.site_url = password_enc if user else "", sender, url
+    audit.note(request, f"SMTP {host}:{body.port}, gửi từ {sender}")
+    db.commit()
+    return smtp_dict(db)
+
+
+@admin_router.delete("/mail-config/smtp", dependencies=[Depends(MAIL_CONFIG)])
+def delete_smtp(request: Request, db: Session = Depends(get_db)):
+    """Bỏ cấu hình nhập trên web, quay về SMTP_* trong .env."""
+    row = db.get(MailConfig, 1)
+    if row:
+        db.delete(row)
+        audit.note(request, "Bỏ cấu hình SMTP trên web, dùng .env")
+        db.commit()
+    return smtp_dict(db)
 
 
 @admin_router.get("/outbox", dependencies=[OUTBOX])
@@ -74,7 +155,7 @@ def outbox_resend(oid: int, request: Request, bg: BackgroundTasks, db: Session =
     r = db.get(EmailOutbox, oid)
     if not r:
         raise HTTPException(404, "Không tìm thấy thư")
-    if not mailer.configured():
+    if not mailer.configured(db):
         raise HTTPException(409, "Chưa cấu hình SMTP, không gửi được. Xem hướng dẫn cấu hình ở đầu trang.")
     if r.status == "sent":
         raise HTTPException(409, "Thư này đã được gửi")
