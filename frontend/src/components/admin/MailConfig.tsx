@@ -14,9 +14,10 @@ export default function MailConfig({ token, onAuthError, onSaved }: { token: str
   const [msg, setMsg] = useState('');
 
   const fail = useCallback((e: any) => (e.status === 401 ? onAuthError() : setErr(e.message || 'Có lỗi xảy ra')), [onAuthError]);
+  // chưa lưu trên web thì gợi ý địa chỉ đang mở trang admin (SITE_URL của máy chủ có thể là giá trị mặc định sai cổng)
   const fill = (d: any) => {
     setSaved(d);
-    setF({ host: d.host, port: d.port, security: d.security, user: d.user, sender: d.sender, site_url: d.site_url || window.location.origin, password: '', current_password: '' });
+    setF({ host: d.host, port: d.port, security: d.security, user: d.user, sender: d.sender, site_url: d.source === 'web' && d.site_url ? d.site_url : window.location.origin, password: '', current_password: '' });
   };
   useEffect(() => { adm('/mail-config/smtp', token).then(fill).catch(fail); }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
 

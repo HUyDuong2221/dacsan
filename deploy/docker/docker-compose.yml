@@ -41,7 +41,7 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-}
       SMTP_SECURITY: ${SMTP_SECURITY:-starttls}   # starttls | ssl | none
-      SITE_URL: ${SITE_URL:-http://localhost:3000}   # địa chỉ website, dùng tạo link trong email
+      SITE_URL: ${SITE_URL:-http://localhost:${WEB_PORT:-3000}}   # địa chỉ website, dùng tạo link trong email
       CLAMAV_HOST: ${CLAMAV_HOST:-}   # để trống: không quét mã độc
       CLAMAV_FAIL_OPEN: ${CLAMAV_FAIL_OPEN:-false}   # false: máy quét lỗi thì từ chối tệp
       BACKUP_DIR: /backups

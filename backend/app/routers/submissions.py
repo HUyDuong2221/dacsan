@@ -259,6 +259,30 @@ def send_email(sid: int, body: EmailIn, request: Request, bg: BackgroundTasks, d
     return {"email": _mail_dict(row), "submission": sub_dict(s)}
 
 
+@admin_router.post("/{sid}/emails/{eid}/resend")
+def resend_email(sid: int, eid: int, request: Request, bg: BackgroundTasks, db: Session = Depends(get_db),
+                 user: User = DECIDE):
+    """Gửi lại email chưa đi được (lỗi gửi, hoặc lúc đó chưa cấu hình SMTP)."""
+    s = db.get(Submission, sid)
+    if not s:
+        raise HTTPException(404, "Không tìm thấy bài gửi")
+    r = db.get(EmailOutbox, eid)
+    if not r or r.kind != "submission_reply" or r.to_email != s.email or (r.meta or {}).get("submission_code") != s.code:
+        raise HTTPException(404, "Không tìm thấy email của bài này")
+    if r.status == "sent":
+        raise HTTPException(409, "Email này đã được gửi")
+    if not mailer.configured(db):
+        raise HTTPException(409, "Máy chủ chưa cấu hình SMTP nên chưa gửi được")
+    r.status, r.error = "pending", None
+    if s.status == "new":  # lần gửi đầu chưa có SMTP nên chưa ghi nhận phản hồi
+        s.note_public = (r.meta or {}).get("message") or s.note_public
+        add_history(s, "replied", f"Gửi email cho tác giả: {r.subject}", user)
+    audit.note(request, f"{s.email}: {r.subject}")
+    db.commit()
+    bg.add_task(mailer.deliver, [r.id])
+    return {"email": _mail_dict(r), "submission": sub_dict(s)}
+
+
 class TocEntryIn(BaseModel):
     issue_id: int
     field_id: int | None = None  # bỏ trống: tự khớp theo chuyên mục đề xuất của tác giả (nếu trùng tên)

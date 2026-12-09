@@ -64,6 +64,17 @@ export default function SubmissionsManager({ token, can, onAuthError }: { token:
     setBusy(false);
   }
 
+  async function resend(m: any) {
+    setErr(''); setMsg('');
+    try {
+      const r = await adm(`/submissions/${sel.id}/emails/${m.id}/resend`, token, { method: 'POST' });
+      setSel((cur: any) => ({ ...cur, status: r.submission.status, status_label: r.submission.status_label }));
+      setMsg('Đang gửi lại. Bấm "Tải lại" sau vài giây để xem kết quả.');
+      await loadMails(sel.id); load();
+      setTimeout(() => loadMails(sel.id), 3000); // thư gửi nền
+    } catch (e) { fail(e); }
+  }
+
   async function saveNote() {
     setErr(''); setMsg('');
     try {
@@ -176,6 +187,7 @@ export default function SubmissionsManager({ token, can, onAuthError }: { token:
                     <div><b>{m.subject}</b> · <b style={{ color: MAIL_COLOR[m.status] }}>{m.status_label}</b> <span className="muted">· {fmtDT(m.sent_at || m.created_at)}</span></div>
                     <p style={{ fontStyle: 'normal', fontFamily: 'var(--sans)', fontSize: 14, whiteSpace: 'pre-wrap' }}>{m.message}</p>
                     {m.error && <div className="err">{m.error}</div>}
+                    {canSend && m.status !== 'sent' && <button type="button" className="btn ghost sm" onClick={() => resend(m)}>Gửi lại</button>}
                   </div>
                 ))}
               </div>
