@@ -57,7 +57,8 @@ ALLOW_REGISTER=false
 WEB_PORT=3000
 BACKEND_PORT=8000
 # Địa chỉ website công khai, dùng tạo link trong email
-SITE_URL=http://localhost:3000
+# Để trống = http://localhost:<WEB_PORT>. Có tên miền thì bỏ dấu # và điền, vd. https://dacsan.example.vn
+# SITE_URL=
 # 1 nếu có reverse proxy (IIS/nginx/Caddy) phía trước ghi X-Forwarded-For; 0 nếu người dùng vào thẳng cổng web
 FORWARDED_HOPS=0
 

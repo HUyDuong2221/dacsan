@@ -420,7 +420,7 @@ class MailConfig(Base):
     username: Mapped[str] = mapped_column(String(255), default="")
     password_enc: Mapped[str] = mapped_column(Text, default="")  # mã hóa bằng khóa suy từ JWT_SECRET
     sender: Mapped[str] = mapped_column(String(255))
-    site_url: Mapped[str] = mapped_column(String(300), default="")  # trống: dùng SITE_URL trong .env
+    site_url: Mapped[str] = mapped_column(String(300), default="")  # không còn dùng: link trong email lấy từ SITE_URL
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 

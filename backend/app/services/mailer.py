@@ -36,7 +36,6 @@ class SmtpConfig:
     user: str
     password: str
     sender: str
-    site_url: str
     source: str  # "web" (bảng mail_config) | "env" (.env)
     password_error: bool = False  # không giải mã được mật khẩu đã lưu (JWT_SECRET đã đổi)
 
@@ -61,15 +60,14 @@ def current(db: Session | None = None) -> SmtpConfig:
     row = db.get(MailConfig, 1)
     if not row:
         return SmtpConfig(settings.smtp_host, settings.smtp_port, settings.smtp_security, settings.smtp_user,
-                          settings.smtp_password, settings.smtp_from, settings.site_url, "env")
+                          settings.smtp_password, settings.smtp_from, "env")
     password, broken = "", False
     if row.password_enc:
         try:
             password = _fernet().decrypt(row.password_enc.encode()).decode()
         except (InvalidToken, ValueError):
             broken = True
-    return SmtpConfig(row.host, row.port, row.security, row.username, password, row.sender,
-                      row.site_url or settings.site_url, "web", broken)
+    return SmtpConfig(row.host, row.port, row.security, row.username, password, row.sender, "web", broken)
 
 
 def configured(db: Session | None = None) -> bool:
@@ -77,7 +75,9 @@ def configured(db: Session | None = None) -> bool:
 
 
 def site_url(path: str = "") -> str:
-    return current().site_url.rstrip("/") + path
+    """Link trong email. Chỉ lấy từ SITE_URL của máy đang chạy: lưu trong DB thì địa chỉ cũ đi theo khi chuyển
+    máy hoặc khôi phục bản sao lưu. Không suy ra từ header Host của request (giả mạo được link đặt lại mật khẩu)."""
+    return settings.site_url.strip().rstrip("/") + path
 
 
 def org_name(db: Session) -> str:

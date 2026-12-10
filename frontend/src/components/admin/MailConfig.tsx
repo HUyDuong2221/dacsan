@@ -14,10 +14,9 @@ export default function MailConfig({ token, onAuthError, onSaved }: { token: str
   const [msg, setMsg] = useState('');
 
   const fail = useCallback((e: any) => (e.status === 401 ? onAuthError() : setErr(e.message || 'Có lỗi xảy ra')), [onAuthError]);
-  // chưa lưu trên web thì gợi ý địa chỉ đang mở trang admin (SITE_URL của máy chủ có thể là giá trị mặc định sai cổng)
   const fill = (d: any) => {
     setSaved(d);
-    setF({ host: d.host, port: d.port, security: d.security, user: d.user, sender: d.sender, site_url: d.source === 'web' && d.site_url ? d.site_url : window.location.origin, password: '', current_password: '' });
+    setF({ host: d.host, port: d.port, security: d.security, user: d.user, sender: d.sender, password: '', current_password: '' });
   };
   useEffect(() => { adm('/mail-config/smtp', token).then(fill).catch(fail); }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -79,9 +78,7 @@ export default function MailConfig({ token, onAuthError, onSaved }: { token: str
           <label>Mật khẩu SMTP <small className="muted">({web && saved.password_set ? 'đã lưu, để trống nếu không đổi' : 'Gmail dùng mật khẩu ứng dụng'})</small>
             <input className="input" type="password" maxLength={500} autoComplete="new-password" value={f.password} onChange={set('password')} />
           </label>
-          <label className="full">Địa chỉ website <small className="muted">(dùng cho link trong email)</small>
-            <input className="input" type="url" maxLength={300} value={f.site_url} onChange={set('site_url')} />
-          </label>
+          <p className="muted full">Link trong email trỏ về {saved.site_url} (đặt bằng <code>SITE_URL</code> trong tệp .env của máy chủ).</p>
           <label className="full">Mật khẩu đăng nhập của bạn * <small className="muted">(xác nhận trước khi lưu)</small>
             <input className="input" type="password" required autoComplete="current-password" value={f.current_password} onChange={set('current_password')} />
           </label>
