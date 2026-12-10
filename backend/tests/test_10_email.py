@@ -215,17 +215,19 @@ def test_smtp_delivery_and_outbox(client, auth, monkeypatch):
 def test_smtp_config_on_web(client, auth, monkeypatch):
     import os
 
+    from app.config import settings
+
     reset_fails()
     _smtp_on(monkeypatch)
+    monkeypatch.setattr(settings, "site_url", "https://dacsan.test/")
     url = f"{A}/mail-config/smtp"
     body = {"host": "smtp.gmail.com", "port": 587, "security": "starttls", "user": "web@test.vn",
-            "password": "abcd efgh ijkl mnop", "sender": "web@test.vn", "site_url": "https://dacsan.test/",
+            "password": "abcd efgh ijkl mnop", "sender": "web@test.vn",
             "current_password": os.environ["ADMIN_PASSWORD"]}
     assert client.get(url).status_code == 401
     assert client.get(url, headers=auth).json()["source"] == "env"
     assert client.put(url, headers=auth, json={**body, "current_password": "sai-mat-khau"}).status_code == 400
     assert client.put(url, headers=auth, json={**body, "password": ""}).status_code == 422
-    assert client.put(url, headers=auth, json={**body, "site_url": "javascript:alert(1)"}).status_code == 422
     try:
         r = client.put(url, headers=auth, json=body)
         assert r.status_code == 200, r.text
@@ -237,6 +239,11 @@ def test_smtp_config_on_web(client, auth, monkeypatch):
         with SessionLocal() as db:
             assert "abcdefgh" not in db.get(MailConfig, 1).password_enc  # không lưu mật khẩu dạng thường
         assert mailer.current().password == "abcdefghijklmnop"
+        assert mailer.site_url("/admin") == "https://dacsan.test/admin"
+        # địa chỉ cũ còn lưu trong DB (khôi phục từ máy khác) không được dùng
+        with SessionLocal() as db:
+            db.get(MailConfig, 1).site_url = "http://localhost:3000"
+            db.commit()
         assert mailer.site_url("/admin") == "https://dacsan.test/admin"
         # không lộ qua API công khai
         assert "smtp.gmail.com" not in client.get(f"{P}/site").text

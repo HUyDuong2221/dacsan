@@ -37,7 +37,7 @@ def outbox_config(db: Session = Depends(get_db)):
     c = mailer.current(db)
     return {
         "configured": c.ready, "host": c.host, "port": c.port, "security": c.security, "from": c.sender,
-        "user_set": bool(c.user), "site_url": c.site_url, "source": c.source,
+        "user_set": bool(c.user), "site_url": mailer.site_url(), "source": c.source,
     }
 
 
@@ -51,7 +51,7 @@ def smtp_dict(db: Session) -> dict:
     c = mailer.current(db)
     return {
         "source": c.source, "host": c.host, "port": c.port, "security": c.security, "user": c.user, "sender": c.sender,
-        "site_url": c.site_url, "password_set": bool(c.password), "password_error": c.password_error,
+        "site_url": mailer.site_url(), "password_set": bool(c.password), "password_error": c.password_error,
     }
 
 
@@ -67,14 +67,13 @@ class SmtpIn(BaseModel):
     user: str = ""
     password: str = ""  # để trống: giữ mật khẩu đã lưu
     sender: str
-    site_url: str = ""
     current_password: str  # mật khẩu tài khoản đang đăng nhập
 
 
 @admin_router.put("/mail-config/smtp")
 def save_smtp(body: SmtpIn, request: Request, db: Session = Depends(get_db), me: User = Depends(MAIL_CONFIG)):
     host, user, sender = body.host.strip(), body.user.strip(), body.sender.strip()
-    url, password = body.site_url.strip().rstrip("/"), body.password.strip()
+    password = body.password.strip()
     if not host or len(host) > 255 or not host.isprintable() or " " in host:
         raise HTTPException(422, "Máy chủ SMTP không hợp lệ")
     if not 1 <= body.port <= 65535:
@@ -85,8 +84,6 @@ def save_smtp(body: SmtpIn, request: Request, db: Session = Depends(get_db), me:
         raise HTTPException(422, "Tài khoản hoặc mật khẩu SMTP không hợp lệ")
     if not EMAIL_RE.match(sender) or len(sender) > 255 or not sender.isprintable():
         raise HTTPException(422, "Địa chỉ gửi không phải email hợp lệ")
-    if url and (not url.startswith(("http://", "https://")) or len(url) > 300 or not url.isprintable() or " " in url):
-        raise HTTPException(422, "Địa chỉ website phải bắt đầu bằng http:// hoặc https://")
     if host.lower() == "smtp.gmail.com":
         password = password.replace(" ", "")  # mật khẩu ứng dụng của Google hiển thị theo nhóm 4 ký tự
 
@@ -106,7 +103,7 @@ def save_smtp(body: SmtpIn, request: Request, db: Session = Depends(get_db), me:
         row = MailConfig(id=1)
         db.add(row)
     row.host, row.port, row.security, row.username = host, body.port, body.security, user
-    row.password_enc, row.sender, row.site_url = password_enc if user else "", sender, url
+    row.password_enc, row.sender = password_enc if user else "", sender
     audit.note(request, f"SMTP {host}:{body.port}, gửi từ {sender}")
     db.commit()
     return smtp_dict(db)

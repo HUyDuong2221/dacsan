@@ -116,5 +116,5 @@ Cách xem log, gỡ lịch và khôi phục dữ liệu ghi ở đầu từng sc
 
 - Tệp `.env` chứa mật khẩu: git đã bỏ qua, đừng gửi cho người khác.
 - HTTPS và tên miền (trừ bản production Docker đã có sẵn): đặt nginx, Caddy hoặc IIS phía trước cổng web, cho phép tải lên 50MB, rồi đặt `FORWARDED_HOPS=1`.
-- Muốn gửi email: nhập ở trang quản trị (Hộp thư đi › Cấu hình SMTP), hoặc điền `SMTP_*` và `SITE_URL` trong `.env`. Mật khẩu nhập trên web được mã hóa theo `JWT_SECRET`: đổi `JWT_SECRET` thì phải nhập lại.
+- Muốn gửi email: nhập ở trang quản trị (Hộp thư đi › Cấu hình SMTP), hoặc điền `SMTP_*` trong `.env`. Địa chỉ trong link email chỉ lấy từ `SITE_URL` trong `.env` của máy đang chạy: đổi tên miền thì sửa `SITE_URL` rồi deploy lại. Mật khẩu nhập trên web được mã hóa theo `JWT_SECRET`: đổi `JWT_SECRET` thì phải nhập lại.
 - Bản sao lưu nằm cùng máy với website: định kỳ chép sang nơi khác.
