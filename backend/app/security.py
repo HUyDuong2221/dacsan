@@ -20,6 +20,44 @@ from .services import restore
 
 bearer = HTTPBearer(auto_error=False)
 
+# ---------- chính sách mật khẩu (mọi chỗ đặt mật khẩu: đổi, đặt lại, tự đăng ký, quản trị viên tạo/sửa người dùng) ----------
+PASSWORD_MIN = 8
+PASSWORD_RULE = "Mật khẩu cần ít nhất 8 ký tự và có ít nhất 3 trong 4 loại: chữ hoa, chữ thường, chữ số, ký tự đặc biệt"
+# mật khẩu đủ 3 loại ký tự nhưng nằm trong các danh sách hay bị dò (so sánh chữ thường)
+COMMON_PASSWORDS = {
+    "password1", "password1!", "password@1", "password@123", "password123!", "p@ssw0rd", "p@ssword", "p@ssword1", "p@ssw0rd1",
+    "passw0rd", "passw0rd!", "admin@123", "admin@1234", "admin123!", "admin123@", "admin@2025", "admin@2026", "abc@123",
+    "abc@1234", "abc@12345", "abcd@1234", "abc123!@#", "qwerty@123", "qwerty123!", "qwerty1!", "welcome@123", "welcome1!",
+    "123456aa@", "123456a@", "1234567a@", "12345678a@", "123@abc", "matkhau@123", "matkhau123!", "matkhau@1", "dacsan@123",
+    "danang@123", "vietnam@123", "iloveyou1!", "changeme1!", "123qwe!@#", "1qaz@wsx", "1qaz!qaz", "zaq1@wsx",
+}
+
+
+def password_problem(pw: str, email: str = "") -> str | None:
+    """Lý do mật khẩu không đạt chính sách, hoặc None nếu đạt."""
+    if len(pw) < PASSWORD_MIN:
+        return f"Mật khẩu phải có ít nhất {PASSWORD_MIN} ký tự"
+    if len(pw.encode()) > 72:  # bcrypt chỉ dùng 72 byte đầu
+        return "Mật khẩu quá dài (tối đa 72 byte; mỗi chữ có dấu tính 2–3 byte)"
+    kinds = (any(c.islower() for c in pw) + any(c.isupper() for c in pw) + any(c.isdigit() for c in pw)
+             + any(not c.isalnum() for c in pw))
+    if kinds < 3:
+        return PASSWORD_RULE
+    low = pw.lower()
+    local = email.strip().lower().split("@")[0]
+    if len(local) >= 4 and local in low:
+        return "Mật khẩu không được chứa tên tài khoản (phần trước @ của email)"
+    if low in COMMON_PASSWORDS:
+        return "Mật khẩu này quá phổ biến, dễ bị dò. Hãy chọn mật khẩu khác"
+    return None
+
+
+def check_password(pw: str, email: str = "") -> None:
+    problem = password_problem(pw, email)
+    if problem:
+        raise HTTPException(422, problem)
+
+
 def hash_password(p: str) -> str:
     return bcrypt.hashpw(p.encode(), bcrypt.gensalt()).decode()
 

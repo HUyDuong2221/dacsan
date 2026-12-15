@@ -24,6 +24,7 @@ import TotpResetButton from '@/components/admin/TotpResetButton';
 import TwoFactor from '@/components/admin/TwoFactor';
 import Sessions from '@/components/admin/Sessions';
 import Portal from '@/components/ui/Portal';
+import { PASSWORD_HINT } from '@/components/admin/password';
 import { get } from '@/lib/api';
 import useCardTables from '@/components/admin/useCardTables';
 import './admin.css';
@@ -244,6 +245,12 @@ export default function Admin() {
             <span aria-hidden="true">›</span><b aria-current="page">{cur.title}</b>
           </nav>
           <div className="adm-head" key={cur.key}><h1 className="serif">{cur.title}</h1></div>
+          {me.weak_password && (
+            <div className="adm-weakpw" role="status">
+              <span>Mật khẩu của bạn chưa đạt chính sách mật khẩu hiện hành. Hãy đổi mật khẩu mới: {PASSWORD_HINT.charAt(0).toLowerCase() + PASSWORD_HINT.slice(1)}</span>
+              {cur.key !== 'password' && <button type="button" className="btn sm" onClick={() => { setPwView(true); window.scrollTo({ top: 0 }); }}>Đổi mật khẩu</button>}
+            </div>
+          )}
           <div className="adm-body" key={'b-' + cur.key}>
             {cur.key === 'users' && (
               <p className="muted" style={{ marginTop: 0, lineHeight: 1.7 }}>
@@ -321,7 +328,7 @@ function initials(name: string) {
   return t.toUpperCase();
 }
 
-function ChangePassword({ token, onAuthError }: { token: string; onAuthError: () => void }) {
+function ChangePassword({ token, onAuthError, onDone }: { token: string; onAuthError: () => void; onDone: () => void }) {
   const [oldP, setOld] = useState('');
   const [newP, setNew] = useState('');
   const [again, setAgain] = useState('');
@@ -335,13 +342,14 @@ function ChangePassword({ token, onAuthError }: { token: string; onAuthError: ()
     setBusy(true);
     try {
       await adm('/auth/change-password', token, { method: 'POST', body: JSON.stringify({ old_password: oldP, new_password: newP }) });
-      setMsg('Đã đổi mật khẩu'); setOld(''); setNew(''); setAgain('');
+      setMsg('Đã đổi mật khẩu. Các thiết bị khác đã bị đăng xuất.'); setOld(''); setNew(''); setAgain('');
+      onDone();
     } catch (e: any) { e.status === 401 ? onAuthError() : setErr(e.message); }
     setBusy(false);
   }
   return (
     <form className="acc-card" onSubmit={submit}>
-      <div className="acc-ch"><h2>Đổi mật khẩu</h2><p>Tối thiểu 8 ký tự, khác mật khẩu hiện tại.</p></div>
+      <div className="acc-ch"><h2>Đổi mật khẩu</h2><p>{PASSWORD_HINT} Phải khác mật khẩu hiện tại.</p></div>
       <div className="acc-grid one">
         <label className="acc-f">Mật khẩu hiện tại<input className="input" type="password" required value={oldP} onChange={(e) => setOld(e.target.value)} autoComplete="current-password" /></label>
         <label className="acc-f">Mật khẩu mới<input className="input" type="password" required minLength={8} value={newP} onChange={(e) => setNew(e.target.value)} autoComplete="new-password" /></label>
@@ -389,10 +397,11 @@ function ProfileForm({ me, token, onSaved, onAuthError, pwOpen, onTogglePw }: { 
   );
 }
 
-type Me = { email: string; full_name: string; role: string; role_name: string; permissions: string[]; phone?: string; position?: string; created_at?: string | null; totp_enabled?: boolean; totp_backup_left?: number; idle_minutes?: number };
+type Me = { email: string; full_name: string; role: string; role_name: string; permissions: string[]; phone?: string; position?: string; created_at?: string | null; totp_enabled?: boolean; totp_backup_left?: number; idle_minutes?: number; weak_password?: boolean };
 
 function AccountPage({ me, token, onSaved, onAuthError }: { me: Me; token: string; onSaved: (p: any) => void; onAuthError: () => void }) {
-  const [pwOpen, setPwOpen] = useState(false);
+  const [pwOpen, setPwOpen] = useState(!!me.weak_password); // mật khẩu chưa đạt chính sách: mở sẵn ô đổi mật khẩu
+  const refresh = () => adm('/auth/me', token).then(onSaved).catch(() => {});
   const since = me.created_at ? new Date(me.created_at).toLocaleDateString('vi-VN') : '';
   return (
     <div className="acc">
@@ -410,9 +419,9 @@ function AccountPage({ me, token, onSaved, onAuthError }: { me: Me; token: strin
       </header>
       <div className="acc-cols">
         <ProfileForm me={me} token={token} onSaved={onSaved} onAuthError={onAuthError} pwOpen={pwOpen} onTogglePw={() => setPwOpen(!pwOpen)} />
-        {pwOpen && <div id="acc-pw"><ChangePassword token={token} onAuthError={onAuthError} /></div>}
+        {pwOpen && <div id="acc-pw"><ChangePassword token={token} onAuthError={onAuthError} onDone={refresh} /></div>}
         <TwoFactor enabled={!!me.totp_enabled} backupLeft={me.totp_backup_left || 0} token={token} onAuthError={onAuthError}
-          onChanged={() => adm('/auth/me', token).then(onSaved).catch(() => {})} />
+          onChanged={refresh} />
         <Sessions token={token} idleMinutes={me.idle_minutes || 60} onAuthError={onAuthError} />
       </div>
     </div>

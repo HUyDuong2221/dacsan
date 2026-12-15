@@ -2,6 +2,7 @@
 // dùng ResourceManager (trường, nhãn, gợi ý). Thêm mục mới: khai báo ở RESOURCES + TAB_PERMS + GROUPS (+ ICONS).
 import type { ResourceDef } from './ResourceManager';
 import { ISSUE_COVER_HINT, POST_COVER_HINT, SPOTLIGHT_IMAGE_HINT } from './imageHints';
+import { PASSWORD_HINT } from './password';
 
 export const GROUPS: { title: string; keys: string[] }[] = [
   { title: 'Nội dung', keys: ['issues', 'posts', 'submissions', 'fields'] },
@@ -118,7 +119,7 @@ export const RESOURCES: ResourceDef[] = [
     { key: 'role', label: 'Vai trò', type: 'select', required: true, list: true, def: 'contributor',
       optionsFrom: { resource: 'roles', labelKey: 'name', valueKey: 'code' }, hint: 'Thêm vai trò mới hoặc đổi chức năng của vai trò ở mục “Quản lý vai trò”.' },
     { key: 'is_active', label: 'Đang hoạt động', type: 'bool', list: true, def: true, hint: 'Bỏ đánh dấu để khóa tài khoản (có hiệu lực ngay).' },
-    { key: 'password', label: 'Mật khẩu', type: 'password', hint: 'Tối thiểu 8 ký tự. Khi sửa: để trống = giữ nguyên mật khẩu.' },
+    { key: 'password', label: 'Mật khẩu', type: 'password', hint: `${PASSWORD_HINT} Khi sửa: để trống = giữ nguyên mật khẩu.` },
   ] },
   { key: 'roles', title: 'Quản lý vai trò', fields: [] },
   { key: 'mail', title: 'Email', fields: [] },

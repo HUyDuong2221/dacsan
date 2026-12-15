@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { adm } from '@/components/admin/ResourceManager';
+import { PASSWORD_HINT } from '@/components/admin/password';
 import '../admin.css';
 
 // Mở từ link trong email "Đặt lại mật khẩu": /admin/dat-lai-mat-khau?token=...
@@ -43,7 +44,7 @@ export default function ResetPassword() {
         </div>
       ) : (
         <form onSubmit={submit} className="form" style={{ gridTemplateColumns: '1fr' }}>
-          <label>Mật khẩu mới <small className="muted">Tối thiểu 8 ký tự</small>
+          <label>Mật khẩu mới <small className="muted">{PASSWORD_HINT}</small>
             <input className="input" type="password" required minLength={8} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" />
           </label>
           <label>Nhập lại mật khẩu mới

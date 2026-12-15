@@ -261,6 +261,9 @@ body:has(.adm-root){background:#F4F7FB}
 .acc-f small{font-weight:400;font-size:13px;color:var(--c-mute)}
 .acc-f .input:disabled{background:var(--a-soft);color:var(--a-mute);cursor:not-allowed}
 .acc-act{display:flex;flex-wrap:wrap;gap:10px;padding-top:16px;border-top:1px solid var(--c-line)}
+/* Nhắc đổi mật khẩu khi mật khẩu đang dùng chưa đạt chính sách (me.weak_password) */
+.adm-weakpw{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:0 0 18px;padding:12px 16px;border:1px solid #F0D9A8;border-left:4px solid var(--a-gold);border-radius:8px;background:#FFF8E8;color:#5C4100;font-size:14px;line-height:1.55}
+.adm-weakpw span{flex:1 1 280px}
 /* Phiên đăng nhập (components/admin/Sessions.tsx) */
 .acc-sess{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .acc-sess li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:11px 14px;border:1px solid var(--c-line);border-radius:8px}

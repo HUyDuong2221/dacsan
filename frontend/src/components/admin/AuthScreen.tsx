@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { adm } from './ResourceManager';
+import { PASSWORD_HINT } from './password';
 
 type Mode = 'login' | 'forgot' | 'register';
 const ALLOW_REGISTER = false; // hiện nút "Đăng ký tài khoản" ở màn hình đăng nhập
@@ -83,7 +84,7 @@ export default function AuthScreen({ onLogin, notice, initialEmail = '' }: { onL
           <label>Email<input className="input" type="email" required maxLength={255} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete={mode === 'register' ? 'email' : 'username'} /></label>
           )}
           {mode !== 'forgot' && !otpStep && (
-            <label>Mật khẩu{mode === 'register' && <small className="muted">Tối thiểu 8 ký tự</small>}
+            <label>Mật khẩu{mode === 'register' && <small className="muted">{PASSWORD_HINT}</small>}
               <input className="input" type="password" required minLength={mode === 'register' ? 8 : undefined} value={pw} onChange={(e) => setPw(e.target.value)}
                 autoComplete={mode === 'register' ? 'new-password' : 'current-password'} />
             </label>

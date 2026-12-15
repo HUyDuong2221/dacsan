@@ -16,9 +16,9 @@ from ..services import audit, mailer, totp
 from ..db import get_db
 from ..models import User, UserSession
 from ..permissions import ALL_PERMISSIONS, DEFAULT_ROLE
-from ..security import (RESET_MINUTES, check_login_allowed, clear_session_cookie, client_ip, current_user, end_sessions, forgot_limiter,
-                        hash_password, make_reset_token, purge_sessions, record_fail, register_limiter, reset_token_user,
-                        set_session_cookie, start_session, token_session_id, verify_password)
+from ..security import (RESET_MINUTES, check_login_allowed, check_password, clear_session_cookie, client_ip, current_user, end_sessions,
+                        forgot_limiter, hash_password, make_reset_token, password_problem, purge_sessions, record_fail,
+                        register_limiter, reset_token_user, set_session_cookie, start_session, token_session_id, verify_password)
 from ..services.roles import role_by_code
 from .users import EMAIL_RE
 
@@ -62,7 +62,8 @@ def login(body: LoginIn, request: Request, response: Response, db: Session = Dep
             audit.note(request, "Sai mã xác thực hai lớp")
             raise HTTPException(401, {**MFA_REQUIRED, "message": "Mã xác thực không đúng hoặc đã dùng"})
         db.commit()  # lưu bước thời gian đã dùng / mã dự phòng đã dùng
-    token = start_session(db, user, request)
+    # mật khẩu cũ chưa đạt chính sách hiện hành: vẫn cho vào, trang quản trị nhắc đổi (me.weak_password)
+    token = start_session(db, user, request, weak_password=password_problem(body.password, user.email) is not None)
     set_session_cookie(response, token)
     # token vẫn trả về trong body cho script gọi API (Authorization: Bearer); trang quản trị chỉ dùng cookie
     return {"token": token, "email": user.email, "full_name": user.full_name, **role_info(user)}
@@ -209,9 +210,10 @@ def totp_backup(body: TotpConfirmIn, request: Request, user: User = Depends(curr
 
 
 @router.get("/me")
-def me(user: User = Depends(current_user)):
+def me(request: Request, user: User = Depends(current_user)):
     # idle_minutes: trang quản trị dựa vào đây để giữ phiên khi người dùng còn thao tác (gõ bài chưa lưu...)
-    return {**profile_dict(user), "idle_minutes": settings.session_idle_minutes}
+    sess = getattr(request.state, "session", None)
+    return {**profile_dict(user), "idle_minutes": settings.session_idle_minutes, "weak_password": bool(sess and sess.weak_password)}
 
 
 class ProfileIn(BaseModel):
@@ -245,12 +247,13 @@ class ChangePasswordIn(BaseModel):
 def change_password(body: ChangePasswordIn, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
     if not verify_password(body.old_password, user.password_hash):
         raise HTTPException(422, "Mật khẩu hiện tại không đúng")
-    if len(body.new_password) < 8:
-        raise HTTPException(422, "Mật khẩu mới phải có ít nhất 8 ký tự")
+    check_password(body.new_password, user.email)
     if verify_password(body.new_password, user.password_hash):
         raise HTTPException(422, "Mật khẩu mới phải khác mật khẩu hiện tại")
     user.password_hash = hash_password(body.new_password)
     end_sessions(db, user.id, keep=_session_id(request))  # thiết bị khác phải đăng nhập bằng mật khẩu mới
+    if getattr(request.state, "session", None):
+        request.state.session.weak_password = False
     audit.note(request, f"Đổi mật khẩu tài khoản {user.email}", user_id=user.id, email=user.email)
     db.commit()
     return {"ok": True}
@@ -292,8 +295,7 @@ def reset_password(body: ResetIn, request: Request, db: Session = Depends(get_db
     user = reset_token_user(body.token, db)
     if not user:
         raise HTTPException(400, "Liên kết đặt lại mật khẩu không hợp lệ, đã hết hạn hoặc đã được dùng. Hãy yêu cầu lại.")
-    if len(body.password) < 8:
-        raise HTTPException(422, "Mật khẩu mới phải có ít nhất 8 ký tự")
+    check_password(body.password, user.email)
     user.password_hash = hash_password(body.password)
     end_sessions(db, user.id)  # có thể đặt lại vì nghi bị lộ mật khẩu: thu hồi mọi phiên
     audit.note(request, user.email, user_id=user.id, email=user.email)
@@ -323,8 +325,7 @@ def register(body: RegisterIn, request: Request, bg: BackgroundTasks, db: Sessio
         raise HTTPException(422, "Email không hợp lệ")
     if not 2 <= len(name) <= 200:
         raise HTTPException(422, "Vui lòng nhập họ tên")
-    if len(body.password) < 8:
-        raise HTTPException(422, "Mật khẩu phải có ít nhất 8 ký tự")
+    check_password(body.password, email)
     register_limiter.record(ip)
     audit.note(request, f"{email} ({name}){': ' + note if note else ''}", email=email)
     if db.scalars(select(User).where(User.email == email)).first():
