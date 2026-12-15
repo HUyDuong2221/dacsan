@@ -18,8 +18,10 @@ export default function AuthScreen({ onLogin }: { onLogin: (token: string) => vo
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const [otpStep, setOtpStep] = useState(false); // mật khẩu đúng, tài khoản bật 2FA: hỏi thêm mã
+  const [otp, setOtp] = useState('');
 
-  function go(m: Mode) { setMode(m); setErr(''); setMsg(''); setPw(''); setPw2(''); }
+  function go(m: Mode) { setMode(m); setErr(''); setMsg(''); setPw(''); setPw2(''); setOtpStep(false); setOtp(''); }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -28,8 +30,8 @@ export default function AuthScreen({ onLogin }: { onLogin: (token: string) => vo
     setBusy(true);
     try {
       if (mode === 'login') {
-        const d = await adm('/auth/login', '', { method: 'POST', body: JSON.stringify({ email, password: pw }) });
-        setPw('');
+        const d = await adm('/auth/login', '', { method: 'POST', body: JSON.stringify({ email, password: pw, otp: otpStep ? otp : '' }) });
+        setPw(''); setOtp('');
         onLogin(d.token);
       } else if (mode === 'forgot') {
         const d = await adm('/auth/forgot-password', '', { method: 'POST', body: JSON.stringify({ email }) });
@@ -38,7 +40,12 @@ export default function AuthScreen({ onLogin }: { onLogin: (token: string) => vo
         const d = await adm('/auth/register', '', { method: 'POST', body: JSON.stringify({ email, full_name: name, password: pw, note, website: trap }) });
         setMsg(d.message); setPw(''); setPw2('');
       }
-    } catch (e: any) { setErr(e.message); }
+    } catch (e: any) {
+      if (mode === 'login' && e.detail?.mfa_required) {
+        if (otpStep) setErr(e.message); // đã nhập mã nhưng sai
+        setOtpStep(true); setOtp('');
+      } else setErr(e.message);
+    }
     setBusy(false);
   }
 
@@ -62,8 +69,18 @@ export default function AuthScreen({ onLogin }: { onLogin: (token: string) => vo
               <label>Họ và tên<input className="input" required minLength={2} maxLength={200} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" /></label>
             </>
           )}
+          {otpStep ? (
+            <>
+              <p className="muted" style={{ margin: 0, lineHeight: 1.6 }}>Tài khoản <b>{email}</b> đã bật xác thực hai lớp. Nhập mã 6 số trong ứng dụng xác thực trên điện thoại, hoặc một mã dự phòng.</p>
+              <label>Mã xác thực
+                <input className="input" required autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={12}
+                  value={otp} onChange={(e) => setOtp(e.target.value)} style={{ letterSpacing: 3, fontSize: 20 }} />
+              </label>
+            </>
+          ) : (
           <label>Email<input className="input" type="email" required maxLength={255} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete={mode === 'register' ? 'email' : 'username'} /></label>
-          {mode !== 'forgot' && (
+          )}
+          {mode !== 'forgot' && !otpStep && (
             <label>Mật khẩu{mode === 'register' && <small className="muted">Tối thiểu 8 ký tự</small>}
               <input className="input" type="password" required minLength={mode === 'register' ? 8 : undefined} value={pw} onChange={(e) => setPw(e.target.value)}
                 autoComplete={mode === 'register' ? 'new-password' : 'current-password'} />
@@ -81,9 +98,11 @@ export default function AuthScreen({ onLogin }: { onLogin: (token: string) => vo
             </>
           )}
           {err && <div className="err" role="alert">{err}</div>}
-          <button className="btn" disabled={busy}>{busy ? 'Đang gửi…' : mode === 'login' ? 'Đăng nhập' : mode === 'forgot' ? 'Gửi liên kết đặt lại' : 'Gửi đăng ký'}</button>
+          <button className="btn" disabled={busy}>{busy ? 'Đang gửi…' : otpStep ? 'Xác nhận' : mode === 'login' ? 'Đăng nhập' : mode === 'forgot' ? 'Gửi liên kết đặt lại' : 'Gửi đăng ký'}</button>
           <div className="row" style={{ justifyContent: 'space-between', fontSize: 14 }}>
-            {mode === 'login' ? (
+            {otpStep ? (
+              <button type="button" className="adm-link" onClick={() => go('login')}>← Đăng nhập lại</button>
+            ) : mode === 'login' ? (
               <>
                 <button type="button" className="adm-link" onClick={() => go('forgot')}>Quên mật khẩu?</button>
                 {/* Tạm ẩn nút tự đăng ký tài khoản; đổi ALLOW_REGISTER thành true để hiện lại. */}

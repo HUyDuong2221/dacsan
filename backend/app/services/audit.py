@@ -37,6 +37,8 @@ ACTION_LABELS = {
     "resend": "Gửi lại thư", "reset-link": "Gửi liên kết đặt lại mật khẩu", "test": "Gửi thư thử",
     "run": "Sao lưu ngay", "download": "Tải bản sao lưu", "download-link": "Tạo liên kết tải bản sao lưu", "malware": "Chặn tệp có mã độc",
     "restore": "Yêu cầu khôi phục dữ liệu", "restore_denied": "Khôi phục bị từ chối (sai mật khẩu)",
+    "totp_setup": "Cài xác thực hai lớp", "totp_enable": "Bật xác thực hai lớp", "totp_disable": "Tắt xác thực hai lớp",
+    "totp_backup": "Tạo lại mã dự phòng 2FA", "totp-reset": "Tắt xác thực hai lớp của người dùng",
     "restore_done": "Khôi phục dữ liệu xong", "restore_failed": "Khôi phục dữ liệu thất bại",
 }
 
