@@ -2,10 +2,14 @@
 import { useState } from 'react';
 import { adm } from './ResourceManager';
 
-type Props = { enabled: boolean; backupLeft: number; token: string; onChanged: () => void; onAuthError: () => void };
+type Props = {
+  enabled: boolean; backupLeft: number; token: string; onChanged: () => void; onAuthError: () => void;
+  required?: boolean; // tài khoản có quyền nhạy cảm: bắt buộc bật, không có nút tắt (máy chủ cũng từ chối tắt)
+  onFinished?: () => void; // bấm "Đã lưu xong" sau khi xem mã dự phòng
+};
 
 /** Thẻ "Xác thực hai lớp" ở trang Tài khoản của tôi: bật (quét QR + nhập mã), tắt, tạo lại mã dự phòng. */
-export default function TwoFactor({ enabled, backupLeft, token, onChanged, onAuthError }: Props) {
+export default function TwoFactor({ enabled, backupLeft, token, onChanged, onAuthError, required, onFinished }: Props) {
   const [step, setStep] = useState<'idle' | 'password' | 'scan' | 'codes' | 'disable' | 'regen'>('idle');
   const [pw, setPw] = useState('');
   const [code, setCode] = useState('');
@@ -67,7 +71,10 @@ export default function TwoFactor({ enabled, backupLeft, token, onChanged, onAut
         <h2>Xác thực hai lớp</h2>
         <p>{enabled
           ? `Đang bật. Khi đăng nhập cần thêm mã 6 số từ ứng dụng xác thực. Còn ${backupLeft} mã dự phòng.`
-          : 'Đang tắt. Bật để khi đăng nhập phải nhập thêm mã từ ứng dụng trên điện thoại (Google Authenticator, Microsoft Authenticator...).'}</p>
+          : step === 'codes'
+            ? 'Đã bật. Từ lần đăng nhập sau cần thêm mã 6 số từ ứng dụng xác thực.'
+            : 'Đang tắt. Bật để khi đăng nhập phải nhập thêm mã từ ứng dụng trên điện thoại (Google Authenticator, Microsoft Authenticator...).'}
+          {required && enabled && ' Bắt buộc với tài khoản có quyền quản trị nhạy cảm nên không tắt được.'}</p>
       </div>
 
       {step === 'codes' && (
@@ -96,13 +103,13 @@ export default function TwoFactor({ enabled, backupLeft, token, onChanged, onAut
         {step === 'idle' && enabled && (
           <>
             <button type="button" className="btn ghost" onClick={() => reset('regen')}>Tạo lại mã dự phòng</button>
-            <button type="button" className="btn ghost" onClick={() => reset('disable')}>Tắt xác thực hai lớp</button>
+            {!required && <button type="button" className="btn ghost" onClick={() => reset('disable')}>Tắt xác thực hai lớp</button>}
           </>
         )}
         {step === 'codes' && (
           <>
             <button type="button" className="btn" onClick={download}>Tải mã về (.txt)</button>
-            <button type="button" className="btn ghost" onClick={() => { setCodes([]); reset(); }}>Đã lưu xong</button>
+            <button type="button" className="btn ghost" onClick={() => { setCodes([]); reset(); onFinished?.(); }}>Đã lưu xong</button>
           </>
         )}
         {(step === 'password' || step === 'scan' || step === 'disable' || step === 'regen') && (

@@ -127,5 +127,7 @@ Cách xem log, gỡ lịch và khôi phục dữ liệu ghi ở đầu từng sc
 - Bản sao lưu nằm cùng máy với website: định kỳ chép sang nơi khác.
 - Nhật ký truy cập cần giữ ít nhất 1 tháng (yêu cầu an toàn thông tin cấp độ 2). Bản production Docker giữ sẵn 90 ngày. nginx
   tự cài thường chỉ giữ 14 ngày (`rotate 14` trong `/etc/logrotate.d/nginx`), nên tăng lên, ví dụ `rotate 90`.
+- Tài khoản có quyền nhạy cảm (mọi tài khoản Quản trị viên) phải bật xác thực hai lớp: lần đăng nhập đầu sau khi nâng cấp chỉ
+  hiện màn hình cài đặt, cần ứng dụng xác thực trên điện thoại. Mất điện thoại và mã dự phòng: xem phần 2FA trong README gốc.
 - Từ bản này, container backend chạy bằng user `app` (uid 10001), không chạy bằng root. Lần đầu khởi động sau khi nâng cấp,
   backend tự trao quyền các tệp cũ trong volume `media`, `private` và `backups` cho `app`.

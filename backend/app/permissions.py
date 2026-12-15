@@ -6,6 +6,7 @@ require("khóa") ở API (security.py) và thêm khóa vào TAB_PERMS của fron
 
 `requires`: quyền phải có kèm theo; khi lưu vai trò, hệ thống tự thêm (xem expand()).
 `sensitive`: quyền mà người giữ nó chi phối được tài khoản hoặc toàn bộ dữ liệu; giao diện đánh dấu để cân nhắc khi cấp.
+Người dùng có ít nhất một quyền nhạy cảm bắt buộc bật xác thực hai lớp (security.needs_totp, tắt bằng REQUIRE_2FA=false).
 """
 
 PERMISSION_GROUPS = [
@@ -60,6 +61,7 @@ PERMISSION_GROUPS = [
 _ITEMS = {p["key"]: p for g in PERMISSION_GROUPS for p in g["items"]}
 ALL_PERMISSIONS = tuple(_ITEMS)
 LABELS = {k: p["label"] for k, p in _ITEMS.items()}
+SENSITIVE = frozenset(k for k, p in _ITEMS.items() if p.get("sensitive"))
 
 
 def expand(keys) -> list[str]:

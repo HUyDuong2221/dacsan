@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from .config import settings
 from .db import get_db
 from .models import User, UserSession
-from .permissions import ALL_PERMISSIONS
+from .permissions import ALL_PERMISSIONS, SENSITIVE
 from .services import restore
 
 bearer = HTTPBearer(auto_error=False)
@@ -233,13 +233,27 @@ def current_user(
     return user
 
 
+TOTP_REQUIRED = {"message": "Tài khoản có quyền quản trị nhạy cảm phải bật xác thực hai lớp trước khi dùng chức năng này "
+                          "(Tài khoản của tôi › Xác thực hai lớp)", "totp_required": True}
+
+
+def needs_totp(user: User) -> bool:
+    """Bắt buộc bật xác thực hai lớp: vai trò có ít nhất một quyền nhạy cảm (chi phối tài khoản hoặc toàn bộ dữ liệu)."""
+    return settings.require_2fa and bool(user.role.permission_set & SENSITIVE)
+
+
 def require(*permissions: str):
-    """Cần ít nhất một trong các quyền (khóa trong app/permissions.py). Vai trò và quyền đọc lại từ DB mỗi request."""
+    """Cần ít nhất một trong các quyền (khóa trong app/permissions.py). Vai trò và quyền đọc lại từ DB mỗi request.
+
+    Tài khoản bắt buộc 2FA (needs_totp) mà chưa bật thì mọi chức năng đều bị chặn, chỉ còn các endpoint tự phục vụ ở
+    routers/accounts.py (dùng thẳng current_user): xem/sửa thông tin, đổi mật khẩu, cài 2FA, phiên đăng nhập."""
     unknown = set(permissions) - set(ALL_PERMISSIONS)
     if unknown or not permissions:  # sai khóa quyền là lỗi lập trình, phát hiện ngay khi khởi động
         raise ValueError(f"Khóa quyền không hợp lệ: {', '.join(sorted(unknown)) or '(trống)'}")
 
     def dep(user: User = Depends(current_user)) -> User:
+        if not user.totp_enabled and needs_totp(user):
+            raise HTTPException(403, TOTP_REQUIRED)
         if not user.can(*permissions):
             raise HTTPException(403, "Bạn không có quyền thực hiện thao tác này")
         return user

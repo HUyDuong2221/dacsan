@@ -51,6 +51,9 @@ SESSION_IDLE_MINUTES=60
 # Số lần tải tệp lên tối đa của mỗi tài khoản trong 15 phút (mặc định 30). Mỗi ảnh chèn vào bài, kể cả ảnh trong tệp
 # Word nhập vào, tính là một lần: tăng lên nếu biên tập viên hay đưa bài nhiều ảnh.
 UPLOAD_LIMIT=30
+# Tài khoản có quyền nhạy cảm (quản lý người dùng, vai trò, sao lưu, email) phải bật xác thực hai lớp mới dùng được
+# trang quản trị. false = không bắt buộc (không khuyến nghị).
+REQUIRE_2FA=true
 
 WEB_PORT=3000
 BACKEND_PORT=8000
@@ -169,6 +172,7 @@ put SEED_DEMO "$(cfg SEED_DEMO false)" "$BE"
 put ALLOW_REGISTER "$(cfg ALLOW_REGISTER false)" "$BE"
 put SESSION_IDLE_MINUTES "$(cfg SESSION_IDLE_MINUTES 60)" "$BE"
 put UPLOAD_LIMIT "$(cfg UPLOAD_LIMIT 30)" "$BE"
+put REQUIRE_2FA "$(cfg REQUIRE_2FA true)" "$BE"
 put FORWARDED_HOPS "$(cfg FORWARDED_HOPS 0)" "$BE"
 put SMTP_PORT "$(cfg SMTP_PORT 587)" "$BE"
 put SMTP_SECURITY "$(cfg SMTP_SECURITY starttls)" "$BE"

@@ -17,7 +17,7 @@ from ..db import get_db
 from ..models import User, UserSession
 from ..permissions import ALL_PERMISSIONS, DEFAULT_ROLE
 from ..security import (RESET_MINUTES, check_login_allowed, check_password, clear_session_cookie, client_ip, current_user, end_sessions,
-                        forgot_limiter, hash_password, make_reset_token, password_problem, purge_sessions, record_fail,
+                        forgot_limiter, hash_password, make_reset_token, needs_totp, password_problem, purge_sessions, record_fail,
                         register_limiter, reset_token_user, set_session_cookie, start_session, token_session_id, verify_password)
 from ..services.roles import role_by_code
 from .users import EMAIL_RE
@@ -119,7 +119,7 @@ def role_info(user: User) -> dict:
 def profile_dict(user: User) -> dict:
     return {"email": user.email, **role_info(user), "full_name": user.full_name, "phone": user.phone or "",
             "position": user.position or "", "created_at": user.created_at.isoformat() if user.created_at else None,
-            "totp_enabled": bool(user.totp_enabled),
+            "totp_enabled": bool(user.totp_enabled), "totp_required": needs_totp(user),
             "totp_backup_left": totp.backup_left(user.totp_backup) if user.totp_enabled else 0}
 
 
@@ -185,6 +185,8 @@ def totp_enable(body: TotpCodeIn, request: Request, user: User = Depends(current
 def totp_disable(body: TotpConfirmIn, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
     if not user.totp_enabled:
         raise HTTPException(409, "Xác thực hai lớp chưa bật")
+    if needs_totp(user):
+        raise HTTPException(409, "Tài khoản có quyền quản trị nhạy cảm bắt buộc dùng xác thực hai lớp, không tắt được")
     ip = _recheck_password(request, user, body.password)
     if not totp.verify(user, body.code):
         record_fail(ip, user.email)
