@@ -12,6 +12,7 @@ from ..models import (BANNER_POSITIONS, Activity, ActivityType, Banner, Field, I
                       Spotlight, Subscriber, TocEntry, User)
 from ..security import make_preview_token, require
 from ..services import audit, mailer, newsletter
+from ..services.sanitize import clean_html
 from .crud import crud
 from .media import pdf_page_count
 
@@ -86,8 +87,22 @@ def publish_guard(permission: str, what: str) -> dict:
     return {"guard": guard, "delete_guard": delete_guard}
 
 
+def sanitize_fields(*fields: str):
+    """prepare= hook: làm sạch các trường HTML của trình soạn thảo trước khi lưu (chống XSS lưu trữ)."""
+    def prepare(data: dict, existing=None) -> None:
+        for f in fields:
+            if isinstance(data.get(f), str):
+                data[f] = clean_html(data[f])
+    return prepare
+
+
+prepare_activity = sanitize_fields("content")
+prepare_page = sanitize_fields("content")
+
+
 def prepare_post(data: dict, existing: Post | None) -> None:
-    """Tiêu đề bắt buộc; bài mới chưa có ngày đăng thì lấy ngày hôm nay."""
+    """Tiêu đề bắt buộc; bài mới chưa có ngày đăng thì lấy ngày hôm nay. Nội dung HTML được làm sạch."""
+    sanitize_fields("body")(data, existing)
     if existing is None or "title" in data:
         data["title"] = " ".join(str(data.get("title") or "").split())
         if not data["title"]:
@@ -173,12 +188,12 @@ router.include_router(crud(Post, "/posts", [Post.published_at.desc().nullslast()
                            remove=("posts.delete",), **publish_guard("posts.publish", "Bài viết")))
 router.include_router(crud(Field, "/fields", [Field.sort_order, Field.id], guard=guard_field,
                            read=("fields.manage", "issues.manage", "toc.edit", "submissions.view"), write=("fields.manage",)))
-router.include_router(crud(Activity, "/activities", [Activity.event_date.desc().nullslast()],
+router.include_router(crud(Activity, "/activities", [Activity.event_date.desc().nullslast()], prepare=prepare_activity,
                            read=("activities.manage", "spotlights.manage"), write=("activities.manage",)))
 router.include_router(crud(ActivityType, "/activity-types", [ActivityType.sort_order, ActivityType.id],
                            read=("activities.manage",), write=("activities.manage",)))
 router.include_router(crud(Setting, "/settings", [Setting.key], read=("appearance.manage",), write=("appearance.manage",)))
-router.include_router(crud(Page, "/pages", [Page.sort_order, Page.id], slug_from="title",
+router.include_router(crud(Page, "/pages", [Page.sort_order, Page.id], slug_from="title", prepare=prepare_page,
                            read=("pages.manage", "spotlights.manage", "appearance.manage"), write=("pages.manage",)))
 router.include_router(crud(Spotlight, "/spotlights", [Spotlight.sort_order, Spotlight.id], guard=guard_spotlight,
                            read=("spotlights.manage",), write=("spotlights.manage",)))

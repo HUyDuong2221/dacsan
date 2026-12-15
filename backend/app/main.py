@@ -13,7 +13,8 @@ from .services import restore
 from .services.audit import AuditMiddleware
 from .config import settings
 from .db import SessionLocal, engine
-from .models import Activity, ActivityType, Base, Issue, User
+from .services.sanitize import clean_html
+from .models import Activity, ActivityType, Base, Issue, Page, Post, User
 from .routers import (accounts, admin, audit_logs, backups, mail, media, pdf_articles, public, reviews, roles, stats,
                       submissions, toc_import, users)
 from .permissions import ADMIN_ROLE
@@ -79,6 +80,13 @@ def init_db() -> None:
         # số đã có PDF nhưng chưa có số trang: tự đếm từ file PDF
         for i in db.scalars(select(Issue).where(Issue.page_count.is_(None), Issue.pdf_url.is_not(None))):
             i.page_count = media.pdf_page_count(i.pdf_url)
+        # nội dung HTML đã lưu trước khi có bộ lọc XSS: làm sạch lại (idempotent, chỉ ghi khi có thay đổi)
+        for model, col in ((Post, "body"), (Activity, "content"), (Page, "content")):
+            for row in db.scalars(select(model)):
+                old = getattr(row, col)
+                new = clean_html(old)
+                if new != old:
+                    setattr(row, col, new)
         db.commit()
 
 
