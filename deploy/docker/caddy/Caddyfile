@@ -1,0 +1,24 @@
+# Cổng vào của bản production (docker-compose.production.yml, service proxy).
+# Caddy tự xin và gia hạn chứng chỉ HTTPS cho DOMAIN, chuyển http sang https, ghi IP thật vào X-Forwarded-For.
+{$DOMAIN} {
+	reverse_proxy frontend:3000
+
+	# Nhật ký truy cập: volume caddy_logs, tệp /var/log/caddy/access.log (JSON, mỗi dòng một request, có IP thật).
+	# Tệp đầy 100MB thì xoay vòng và nén gzip; giữ tối đa 60 tệp cũ và không quá 90 ngày.
+	# Caddy tự che header Cookie, Set-Cookie và Authorization. Token trong URL (đặt lại mật khẩu, xem trước, tải bản sao
+	# lưu, xác nhận/hủy nhận tin, link phản biện) được che ở cả đường dẫn lẫn header Referer trước khi ghi.
+	log {
+		output file /var/log/caddy/access.log {
+			roll_size 100MiB
+			roll_keep 60
+			roll_keep_for 2160h
+		}
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp "(/phan-bien/|/public/reviews/|[?&]token=)[^/?&#]+" "${1}***"
+				request>headers>Referer regexp "(/phan-bien/|/public/reviews/|[?&]token=)[^/?&#]+" "${1}***"
+			}
+		}
+	}
+}

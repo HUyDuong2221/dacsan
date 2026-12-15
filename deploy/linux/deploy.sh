@@ -48,6 +48,9 @@ SEED_DEMO=false
 ALLOW_REGISTER=false
 # Phiên đăng nhập quản trị hết hạn sau chừng này phút không thao tác (mặc định 60)
 SESSION_IDLE_MINUTES=60
+# Số lần tải tệp lên tối đa của mỗi tài khoản trong 15 phút (mặc định 30). Mỗi ảnh chèn vào bài, kể cả ảnh trong tệp
+# Word nhập vào, tính là một lần: tăng lên nếu biên tập viên hay đưa bài nhiều ảnh.
+UPLOAD_LIMIT=30
 
 WEB_PORT=3000
 BACKEND_PORT=8000
@@ -165,6 +168,7 @@ for k in JWT_SECRET ADMIN_EMAIL ADMIN_PASSWORD SMTP_HOST SMTP_USER SMTP_PASSWORD
 put SEED_DEMO "$(cfg SEED_DEMO false)" "$BE"
 put ALLOW_REGISTER "$(cfg ALLOW_REGISTER false)" "$BE"
 put SESSION_IDLE_MINUTES "$(cfg SESSION_IDLE_MINUTES 60)" "$BE"
+put UPLOAD_LIMIT "$(cfg UPLOAD_LIMIT 30)" "$BE"
 put FORWARDED_HOPS "$(cfg FORWARDED_HOPS 0)" "$BE"
 put SMTP_PORT "$(cfg SMTP_PORT 587)" "$BE"
 put SMTP_SECURITY "$(cfg SMTP_SECURITY starttls)" "$BE"

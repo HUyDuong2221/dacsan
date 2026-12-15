@@ -17,7 +17,7 @@ from pydantic import BaseModel
 
 from ..config import settings
 from ..models import User
-from ..security import require
+from ..security import count_upload, require
 from ..services import audit, scanner
 from ..services.pdf_article import extract_article
 
@@ -50,6 +50,7 @@ def _purge() -> None:
 
 @router.post("/upload")
 async def upload(file: UploadFile, request: Request, user: User = Depends(require("posts.manage"))):
+    count_upload(user)
     name = file.filename or "tep.pdf"
     if os.path.splitext(name)[1].lower() != ".pdf":
         raise HTTPException(415, "Chỉ nhận tệp PDF")

@@ -22,17 +22,21 @@ x-service: &service
       max-file: "5"
 
 services:
-  # Cổng vào duy nhất. Tự xin và gia hạn chứng chỉ HTTPS cho DOMAIN, ghi IP thật vào X-Forwarded-For.
+  # Cổng vào duy nhất. Tự xin và gia hạn chứng chỉ HTTPS cho DOMAIN, ghi IP thật vào X-Forwarded-For, ghi nhật ký
+  # truy cập vào volume caddy_logs (giữ 90 ngày). Cấu hình: caddy/Caddyfile.
   proxy:
     <<: *service
     image: caddy:2-alpine
-    command: ["caddy", "reverse-proxy", "--from", "${DOMAIN:?Cần đặt DOMAIN trong .env}", "--to", "frontend:3000"]
+    environment:
+      DOMAIN: ${DOMAIN:?Cần đặt DOMAIN trong .env}
     ports:
       - "${HTTP_PORT:-80}:80"
       - "${HTTPS_PORT:-443}:443"
     volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data       # chứng chỉ HTTPS: giữ lại để không xin lại liên tục
       - caddy_config:/config
+      - caddy_logs:/var/log/caddy   # nhật ký truy cập (access.log)
     depends_on:
       - frontend
 
@@ -66,6 +70,7 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Cần đặt ADMIN_PASSWORD trong .env}
       SEED_DEMO: "false"
       SESSION_IDLE_MINUTES: ${SESSION_IDLE_MINUTES:-60}   # phiên quản trị hết hạn sau chừng này phút không thao tác
+      UPLOAD_LIMIT: ${UPLOAD_LIMIT:-30}   # số lần tải tệp lên tối đa của mỗi tài khoản trong 15 phút
       ALLOW_REGISTER: ${ALLOW_REGISTER:-false}
       FORWARDED_HOPS: ${FORWARDED_HOPS:-1}   # 1 = chỉ có Caddy phía trước; thêm CDN/proxy nữa thì tăng lên
       SMTP_HOST: ${SMTP_HOST:-}
@@ -146,3 +151,4 @@ volumes:
   clamdb:
   caddy_data:
   caddy_config:
+  caddy_logs:

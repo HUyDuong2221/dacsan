@@ -68,6 +68,13 @@ docker compose -f docker-compose.production.yml logs proxy  # xem việc xin ch�
 
 Khác bản thử nghiệm: có HTTPS tự động, không mở cổng web/backend/database ra ngoài, không có dữ liệu mẫu, log tự xoay vòng.
 
+Nhật ký truy cập (mỗi request một dòng JSON, có IP thật) nằm trong volume `caddy_logs`, giữ 90 ngày. Cookie và token trong URL
+đã được che. Cấu hình ở `docker/caddy/Caddyfile`. Xem 50 dòng cuối:
+
+```bash
+docker compose -f docker-compose.production.yml exec proxy tail -n 50 /var/log/caddy/access.log
+```
+
 - Máy đã có nginx/Caddy riêng giữ cổng 80/443: dùng `docker-compose.server.yml` phía sau nó.
 - Máy đang chạy dữ liệu thật bằng `docker-compose.server.yml`: đổi sang tệp production sẽ ra website trống vì khác project. Sao lưu rồi khôi phục sang.
 - Các lệnh trong tài liệu sao lưu: thay tên tệp compose bằng `docker-compose.production.yml`, tiền tố volume `dacsan_` bằng `dacsan-prod_`.
@@ -118,3 +125,7 @@ Cách xem log, gỡ lịch và khôi phục dữ liệu ghi ở đầu từng sc
 - HTTPS và tên miền (trừ bản production Docker đã có sẵn): đặt nginx, Caddy hoặc IIS phía trước cổng web, cho phép tải lên 50MB, rồi đặt `FORWARDED_HOPS=1`.
 - Muốn gửi email: nhập ở trang quản trị (Hộp thư đi › Cấu hình SMTP), hoặc điền `SMTP_*` trong `.env`. Địa chỉ trong link email chỉ lấy từ `SITE_URL` trong `.env` của máy đang chạy: đổi tên miền thì sửa `SITE_URL` rồi deploy lại. Mật khẩu nhập trên web được mã hóa theo `JWT_SECRET`: đổi `JWT_SECRET` thì phải nhập lại.
 - Bản sao lưu nằm cùng máy với website: định kỳ chép sang nơi khác.
+- Nhật ký truy cập cần giữ ít nhất 1 tháng (yêu cầu an toàn thông tin cấp độ 2). Bản production Docker giữ sẵn 90 ngày. nginx
+  tự cài thường chỉ giữ 14 ngày (`rotate 14` trong `/etc/logrotate.d/nginx`), nên tăng lên, ví dụ `rotate 90`.
+- Từ bản này, container backend chạy bằng user `app` (uid 10001), không chạy bằng root. Lần đầu khởi động sau khi nâng cấp,
+  backend tự trao quyền các tệp cũ trong volume `media`, `private` và `backups` cho `app`.

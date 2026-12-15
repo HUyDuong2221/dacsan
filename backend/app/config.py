@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     private_dir: str = "/data/private"  # bản thảo gửi về: KHÔNG công khai
     max_submission_mb: int = 20
     max_upload_mb: int = 50
+    # Số lần tải tệp lên tối đa của mỗi tài khoản trong 15 phút (kho media + "Tạo nội dung từ PDF"). Mỗi ảnh chèn vào
+    # trình soạn thảo hay ảnh trong tệp Word nhập vào tính là một lần.
+    upload_limit: int = 30
     seed_demo: bool = True
     # Cho phép tự đăng ký tài khoản quản trị (POST /auth/register, chờ duyệt). false = endpoint trả 404.
     allow_register: bool = False

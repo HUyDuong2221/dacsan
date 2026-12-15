@@ -15,6 +15,9 @@ Service `backup` (thư mục `deploy/docker/backup/`) chạy cùng các service 
   - `private/`: bản thảo tác giả gửi (không công khai).
 - Máy tắt đúng giờ hẹn thì chạy bù khi service khởi động lại; chạy lỗi thì tự thử lại sau 1 giờ.
   Lần đầu triển khai (hoặc ngay sau khi nâng cấp, đổi `BACKUP_DAY`) service tạo luôn một bản.
+- Mỗi bản vừa tạo được kiểm tra ngay: nạp thử `db.dump` vào một database tạm (`<tên db>_verify`, xóa ngay sau đó) và
+  đọc lại toàn bộ tệp nén. Không qua kiểm tra thì lần sao lưu tính là lỗi: tệp bị xóa, trang quản trị báo lỗi, bản cũ không
+  bị dọn. Bản đạt có trạng thái "Sao lưu thành công, đã nạp thử cơ sở dữ liệu và đọc lại tệp nén".
 - Bản sao lưu cũ hơn `BACKUP_KEEP_DAYS` ngày (mặc định 60, khoảng 2 tháng) tự bị xóa. Việc xóa chỉ chạy sau một lần
   sao lưu thành công, nên sao lưu lỗi kéo dài không làm mất các bản đang có. Chỉ tệp sao lưu bị xóa; dữ liệu của website giữ nguyên.
 - Trạng thái lần chạy gần nhất ghi ở `status.json`; trang quản trị **Hệ thống › Sao lưu và bảo mật tệp** hiển thị và cảnh báo nếu hơn 8 ngày chưa có bản mới.
@@ -117,7 +120,11 @@ docker compose -f deploy/docker/docker-compose.server.yml up -d
 
 Khi backend khởi động, `init_db()` tự chạy migration Alembic, nên khôi phục một bản sao lưu cũ hơn phiên bản code hiện tại vẫn được nâng cấp schema.
 
-Nên **diễn tập khôi phục** định kỳ (ví dụ mỗi quý) trên một máy khác hoặc project khác để chắc bản sao lưu dùng được.
+Backend chạy bằng user thường (uid 10001). Tệp chép ở bước 3 giữ chủ sở hữu ghi trong bản sao lưu; khi khởi động ở bước 4,
+backend tự trao lại quyền các tệp đó cho mình. Khôi phục từ trang quản trị cũng tự trao quyền sau khi chép tệp.
+
+Mỗi bản sao lưu đã được nạp thử cơ sở dữ liệu ngay khi tạo, nhưng vẫn nên **diễn tập khôi phục toàn bộ** định kỳ (ví dụ mỗi quý)
+trên một máy khác hoặc project khác để chắc ảnh, PDF và bản thảo cũng dùng được.
 
 ## 4. Quét mã độc tệp tải lên
 
