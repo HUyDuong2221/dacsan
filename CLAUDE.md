@@ -13,6 +13,8 @@ Full stack (Docker; run in `deploy/docker/`, copy `.env.example` to `.env` there
 docker compose up -d --build        # web :3000, Swagger :8000/docs, admin :3000/admin
 docker compose exec backend python -m pytest -q
 ```
+The backend refuses to start (`enforce_secure_settings()` in `app/config.py`, first line of `lifespan`) while `JWT_SECRET` is a default/template value or shorter than 32 chars, `ADMIN_PASSWORD` is a template value, shorter than 8 chars or equals `ADMIN_EMAIL`, or the Postgres password in `DATABASE_URL` is a template value; the error names the variables, never their values. Only `docker-compose.yml` (local dev) sets `ALLOW_INSECURE_SECRETS=true`, which downgrades this to a warning. That variable is deliberately absent from the server/production compose files, their `.env` templates and the non-Docker deploy scripts (an exception to the "add every env setting everywhere" rule). Running the backend on the host with default secrets needs `ALLOW_INSECURE_SECRETS=true`; tests do not run `lifespan`, so they are unaffected.
+
 Host ports come from `WEB_PORT`/`BACKEND_PORT` in `.env` (defaults 3000/8000). A local `.env` may override them (e.g. 3100/8100), so read `.env` or `docker ps` before assuming a port. Another process on the default port may not be this stack's backend.
 
 Admin API scripting: `POST /api/v1/admin/auth/login` with `{email, password}` returns `{"token": ...}`; send it as `Authorization: Bearer <token>`. Uploads go to `POST /api/v1/admin/upload` (multipart field `file`) and return `{"url": "/media/..."}`.
