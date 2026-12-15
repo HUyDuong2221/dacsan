@@ -14,7 +14,7 @@ from ..services import audit, mailer, totp
 from ..db import get_db
 from ..models import Role, User
 from ..permissions import ADMIN_ROLE, DEFAULT_ROLE
-from ..security import RESET_MINUTES, hash_password, make_reset_token, require
+from ..security import RESET_MINUTES, end_sessions, hash_password, make_reset_token, require
 from ..services.roles import role_by_code
 from .roles import can_assign
 
@@ -133,6 +133,9 @@ def update_user(user_id: int, body: UserIn, request: Request, bg: BackgroundTask
     u.role, u.is_active = new_role, new_active
     if body.password:  # để trống = giữ nguyên mật khẩu
         u.password_hash = hash_password(body.password)
+    if body.password or not u.is_active:  # đặt mật khẩu mới hoặc khóa tài khoản: đăng xuất người đó khỏi mọi thiết bị
+        mine = getattr(request.state, "session", None)  # tự đặt lại mật khẩu của mình thì giữ phiên đang dùng
+        end_sessions(db, u.id, keep=mine.id if mine and u.id == me.id else None)
     approved = bool(u.pending and new_active)  # tài khoản tự đăng ký được quản trị viên bật hoạt động = duyệt
     mail_ids: list[int] = []
     if approved:

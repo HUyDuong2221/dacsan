@@ -4,20 +4,21 @@ quên mật khẩu, đặt lại mật khẩu, tự đăng ký (chờ quản tr�
 Các phản hồi không cho biết một email có tài khoản hay không (chống dò tài khoản).
 """
 import re
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..services import audit, mailer, totp
 from ..db import get_db
-from ..models import User
+from ..models import User, UserSession
 from ..permissions import ALL_PERMISSIONS, DEFAULT_ROLE
-from ..security import (RESET_MINUTES, check_login_allowed, clear_session_cookie, client_ip, current_user, forgot_limiter, hash_password,
-                        make_reset_token, make_token, record_fail, register_limiter, reset_token_user, set_session_cookie,
-                        verify_password)
+from ..security import (RESET_MINUTES, check_login_allowed, clear_session_cookie, client_ip, current_user, end_sessions, forgot_limiter,
+                        hash_password, make_reset_token, purge_sessions, record_fail, register_limiter, reset_token_user,
+                        set_session_cookie, start_session, token_session_id, verify_password)
 from ..services.roles import role_by_code
 from .users import EMAIL_RE
 
@@ -61,16 +62,50 @@ def login(body: LoginIn, request: Request, response: Response, db: Session = Dep
             audit.note(request, "Sai mã xác thực hai lớp")
             raise HTTPException(401, {**MFA_REQUIRED, "message": "Mã xác thực không đúng hoặc đã dùng"})
         db.commit()  # lưu bước thời gian đã dùng / mã dự phòng đã dùng
-    token = make_token(user)
+    token = start_session(db, user, request)
     set_session_cookie(response, token)
     # token vẫn trả về trong body cho script gọi API (Authorization: Bearer); trang quản trị chỉ dùng cookie
     return {"token": token, "email": user.email, "full_name": user.full_name, **role_info(user)}
 
 
 @router.post("/logout")
-def logout(response: Response):
+def logout(request: Request, response: Response, db: Session = Depends(get_db)):
+    """Thu hồi phiên ở máy chủ (token không dùng lại được, kể cả khi đã bị sao chép) rồi xóa cookie."""
+    sid = token_session_id(request)
+    if sid:
+        db.execute(delete(UserSession).where(UserSession.id == sid))
+        db.commit()
     clear_session_cookie(response)
     return {"ok": True}
+
+
+def _session_id(request: Request) -> str | None:
+    sess = getattr(request.state, "session", None)  # current_user đặt
+    return sess.id if sess else None
+
+
+@router.get("/sessions")
+def sessions(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Các phiên đang đăng nhập của chính mình (không trả id phiên)."""
+    purge_sessions(db, datetime.now(timezone.utc))
+    db.commit()
+    cur = _session_id(request)
+    rows = db.scalars(select(UserSession).where(UserSession.user_id == user.id).order_by(UserSession.last_seen.desc()))
+    return [{"current": r.id == cur, "created_at": _iso(r.created_at), "last_seen": _iso(r.last_seen), "ip": r.ip,
+             "user_agent": r.user_agent} for r in rows]
+
+
+def _iso(d: datetime) -> str:
+    return (d if d.tzinfo else d.replace(tzinfo=timezone.utc)).isoformat()
+
+
+@router.post("/logout-others")
+def logout_others(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Đăng xuất mọi thiết bị khác (ví dụ khi mất máy hoặc quên đăng xuất ở máy dùng chung)."""
+    n = end_sessions(db, user.id, keep=_session_id(request))
+    audit.note(request, f"Đăng xuất {n} phiên khác của {user.email}")
+    db.commit()
+    return {"ended": n}
 
 
 def role_info(user: User) -> dict:
@@ -138,6 +173,7 @@ def totp_enable(body: TotpCodeIn, request: Request, user: User = Depends(current
         raise HTTPException(400, "Mã không đúng. Kiểm tra giờ trên điện thoại và nhập mã mới nhất")
     codes, stored = totp.new_backup_codes()
     user.totp_enabled, user.totp_last_step, user.totp_backup = True, step, stored
+    end_sessions(db, user.id, keep=_session_id(request))  # phiên khác chỉ qua một lớp mật khẩu
     audit.note(request, f"Bật xác thực hai lớp cho {user.email}")
     db.commit()
     return {"backup_codes": codes}
@@ -174,7 +210,8 @@ def totp_backup(body: TotpConfirmIn, request: Request, user: User = Depends(curr
 
 @router.get("/me")
 def me(user: User = Depends(current_user)):
-    return profile_dict(user)
+    # idle_minutes: trang quản trị dựa vào đây để giữ phiên khi người dùng còn thao tác (gõ bài chưa lưu...)
+    return {**profile_dict(user), "idle_minutes": settings.session_idle_minutes}
 
 
 class ProfileIn(BaseModel):
@@ -213,6 +250,7 @@ def change_password(body: ChangePasswordIn, request: Request, user: User = Depen
     if verify_password(body.new_password, user.password_hash):
         raise HTTPException(422, "Mật khẩu mới phải khác mật khẩu hiện tại")
     user.password_hash = hash_password(body.new_password)
+    end_sessions(db, user.id, keep=_session_id(request))  # thiết bị khác phải đăng nhập bằng mật khẩu mới
     audit.note(request, f"Đổi mật khẩu tài khoản {user.email}", user_id=user.id, email=user.email)
     db.commit()
     return {"ok": True}
@@ -257,6 +295,7 @@ def reset_password(body: ResetIn, request: Request, db: Session = Depends(get_db
     if len(body.password) < 8:
         raise HTTPException(422, "Mật khẩu mới phải có ít nhất 8 ký tự")
     user.password_hash = hash_password(body.password)
+    end_sessions(db, user.id)  # có thể đặt lại vì nghi bị lộ mật khẩu: thu hồi mọi phiên
     audit.note(request, user.email, user_id=user.id, email=user.email)
     db.commit()
     return {"message": "Đã đặt mật khẩu mới. Bạn có thể đăng nhập."}

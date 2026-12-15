@@ -29,7 +29,7 @@ ENTITY_LABELS = {
     "backups": "Sao lưu", "pdf-articles": "Bài từ PDF", "posts": "Bài viết", "spotlights": "Tiêu điểm", "submissions_public": "Bài gửi (tác giả)",
 }
 ACTION_LABELS = {
-    "create": "Thêm", "update": "Sửa", "delete": "Xóa", "login": "Đăng nhập", "logout": "Đăng xuất", "login_failed": "Đăng nhập thất bại",
+    "create": "Thêm", "update": "Sửa", "delete": "Xóa", "login": "Đăng nhập", "logout": "Đăng xuất", "logout_others": "Đăng xuất thiết bị khác", "login_failed": "Đăng nhập thất bại",
     "change_password": "Đổi mật khẩu", "upload": "Tải tệp lên", "merge": "Gộp chuyên mục", "import": "Nhập mục lục từ PDF", "extract": "Lấy bài từ PDF",
     "decision": "Quyết định biên tập", "reviews": "Phân công phản biện", "remind": "Nhắc hạn phản biện",
     "link": "Tạo lại liên kết phản biện", "toc-entry": "Đưa vào mục lục", "email": "Gửi email cho tác giả",

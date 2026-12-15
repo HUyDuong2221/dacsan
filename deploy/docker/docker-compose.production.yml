@@ -65,6 +65,7 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:?Cần đặt ADMIN_EMAIL trong .env}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Cần đặt ADMIN_PASSWORD trong .env}
       SEED_DEMO: "false"
+      SESSION_IDLE_MINUTES: ${SESSION_IDLE_MINUTES:-60}   # phiên quản trị hết hạn sau chừng này phút không thao tác
       ALLOW_REGISTER: ${ALLOW_REGISTER:-false}
       FORWARDED_HOPS: ${FORWARDED_HOPS:-1}   # 1 = chỉ có Caddy phía trước; thêm CDN/proxy nữa thì tăng lên
       SMTP_HOST: ${SMTP_HOST:-}

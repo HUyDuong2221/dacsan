@@ -6,10 +6,11 @@ type Mode = 'login' | 'forgot' | 'register';
 const ALLOW_REGISTER = false; // hiện nút "Đăng ký tài khoản" ở màn hình đăng nhập
 const TITLE: Record<Mode, string> = { login: 'Đăng nhập', forgot: 'Quên mật khẩu', register: 'Đăng ký tài khoản' };
 
-/** Màn hình chưa đăng nhập của trang quản trị: đăng nhập, quên mật khẩu (gửi email), tự đăng ký (chờ duyệt). */
-export default function AuthScreen({ onLogin }: { onLogin: (token: string) => void }) {
+/** Màn hình chưa đăng nhập của trang quản trị: đăng nhập, quên mật khẩu (gửi email), tự đăng ký (chờ duyệt).
+ *  Cũng dùng làm ô đăng nhập lại khi phiên hết hạn giữa chừng (`notice`, `initialEmail`). */
+export default function AuthScreen({ onLogin, notice, initialEmail = '' }: { onLogin: (token: string) => void; notice?: string; initialEmail?: string }) {
   const [mode, setMode] = useState<Mode>('login');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(initialEmail);
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
   const [name, setName] = useState('');
@@ -55,6 +56,7 @@ export default function AuthScreen({ onLogin }: { onLogin: (token: string) => vo
     <div className="wrap page adm-root" style={{ maxWidth: 480 }}>
       <div className="kicker">Quản trị</div>
       <h1 className="serif" style={{ fontSize: 32, margin: '10px 0 22px' }}>{TITLE[mode]}</h1>
+      {notice && mode === 'login' && <div className="err" role="alert" style={{ margin: '0 0 16px' }}>{notice}</div>}
       {done ? (
         <div className="form" style={{ gridTemplateColumns: '1fr' }}>
           <div className="ok" role="status" style={{ margin: 0 }}>{msg}</div>

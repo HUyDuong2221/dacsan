@@ -8,7 +8,9 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+psycopg://dacsan:dacsan@db:5432/dacsan"
     jwt_secret: str = "change-me-in-production"
-    jwt_hours: int = 12
+    jwt_hours: int = 12  # thời hạn tối đa của một phiên đăng nhập, dù vẫn hoạt động
+    # Phiên không có request nào trong chừng này phút thì hết hạn (trang quản trị tự giữ phiên khi người dùng còn thao tác).
+    session_idle_minutes: int = 60
     admin_email: str = "admin@example.com"
     admin_password: str = "admin12345"
     media_dir: str = "/data/media"
