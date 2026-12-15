@@ -11,7 +11,7 @@ from sqlalchemy.exc import OperationalError
 
 from .services import restore
 from .services.audit import AuditMiddleware
-from .config import settings
+from .config import enforce_secure_settings, settings
 from .db import SessionLocal, engine
 from .services.sanitize import clean_html
 from .models import Activity, ActivityType, Base, Issue, Page, Post, User
@@ -101,6 +101,7 @@ def watch_restore(stop: threading.Event) -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    enforce_secure_settings()  # còn JWT_SECRET/mật khẩu mặc định thì không khởi động (trừ compose dev)
     os.makedirs(settings.media_dir, exist_ok=True)
     os.makedirs(settings.private_dir, exist_ok=True)
     init_db()

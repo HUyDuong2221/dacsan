@@ -1,3 +1,5 @@
+import logging
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -33,6 +35,55 @@ class Settings(BaseSettings):
     clamav_fail_open: bool = False  # máy quét lỗi/chưa sẵn sàng: false = từ chối tệp (an toàn), true = vẫn nhận
     # Sao lưu: thư mục chứa bản sao lưu do container backup tạo (volume backups)
     backup_dir: str = "/backups"
+    # Chỉ compose dev đặt true: cho phép khởi động với JWT_SECRET/ADMIN_PASSWORD/mật khẩu DB mặc định.
+    # KHÔNG đặt trên server: backend từ chối khởi động khi còn giá trị mặc định (xem insecure_settings()).
+    allow_insecure_secrets: bool = False
 
 
 settings = Settings()
+
+# Giá trị mặc định trong code, compose dev và các file .env*.example: dùng trên server là lộ bí mật.
+DEFAULT_SECRETS = {"change-me-in-production", "doi-chuoi-ngau-nhien-dai-it-nhat-32-ky-tu", "secret", "changeme"}
+DEFAULT_PASSWORDS = {"admin", "admin12345", "doi-mat-khau-admin", "password", "12345678", "dacsan", "doi-mat-khau-db",
+                     "postgres"}
+MIN_JWT_SECRET = 32
+
+
+def _placeholder(value: str, known: set[str]) -> bool:
+    v = value.strip().lower()
+    return not v or v in known or v.startswith("doi-") or "change-me" in v
+
+
+def insecure_settings(s: Settings = settings) -> list[str]:
+    """Các cấu hình còn giá trị mặc định/yếu (rỗng = ổn). Chỉ nêu tên biến, không in giá trị bí mật."""
+    problems = []
+    if _placeholder(s.jwt_secret, DEFAULT_SECRETS):
+        problems.append("JWT_SECRET đang là giá trị mặc định/mẫu")
+    elif len(s.jwt_secret) < MIN_JWT_SECRET:
+        problems.append(f"JWT_SECRET quá ngắn (cần ít nhất {MIN_JWT_SECRET} ký tự)")
+    if _placeholder(s.admin_password, DEFAULT_PASSWORDS):
+        problems.append("ADMIN_PASSWORD đang là giá trị mặc định/mẫu")
+    elif len(s.admin_password) < 8:
+        problems.append("ADMIN_PASSWORD quá ngắn (cần ít nhất 8 ký tự)")
+    elif s.admin_password.strip().lower() == s.admin_email.strip().lower():
+        problems.append("ADMIN_PASSWORD trùng ADMIN_EMAIL")
+    if s.database_url.startswith("postgresql"):
+        from sqlalchemy.engine import make_url
+
+        if _placeholder(make_url(s.database_url).password or "", DEFAULT_PASSWORDS):
+            problems.append("POSTGRES_PASSWORD (mật khẩu trong DATABASE_URL) đang là giá trị mặc định/mẫu")
+    return problems
+
+
+def enforce_secure_settings(s: Settings = settings) -> None:
+    """Gọi lúc khởi động: còn bí mật mặc định thì dừng hẳn, trừ khi ALLOW_INSECURE_SECRETS=true (compose dev)."""
+    problems = insecure_settings(s)
+    if not problems:
+        return
+    msg = ("Cấu hình không an toàn:\n  - " + "\n  - ".join(problems) +
+           "\nSửa các biến này trong .env (tạo chuỗi ngẫu nhiên: openssl rand -hex 32) rồi khởi động lại. "
+           "Lưu ý: đổi JWT_SECRET sẽ đăng xuất mọi người, phải nhập lại mật khẩu SMTP và cài lại xác thực hai lớp.")
+    if s.allow_insecure_secrets:
+        logging.getLogger("dacsan").warning("%s\n(Bỏ qua vì ALLOW_INSECURE_SECRETS=true; chỉ dùng cho máy dev.)", msg)
+        return
+    raise RuntimeError(msg)
