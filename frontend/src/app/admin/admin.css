@@ -261,6 +261,15 @@ body:has(.adm-root){background:#F4F7FB}
 .acc-f small{font-weight:400;font-size:13px;color:var(--c-mute)}
 .acc-f .input:disabled{background:var(--a-soft);color:var(--a-mute);cursor:not-allowed}
 .acc-act{display:flex;flex-wrap:wrap;gap:10px;padding-top:16px;border-top:1px solid var(--c-line)}
+/* Nhắc đổi mật khẩu khi mật khẩu đang dùng chưa đạt chính sách (me.weak_password) */
+.adm-weakpw{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:0 0 18px;padding:12px 16px;border:1px solid #F0D9A8;border-left:4px solid var(--a-gold);border-radius:8px;background:#FFF8E8;color:#5C4100;font-size:14px;line-height:1.55}
+.adm-weakpw span{flex:1 1 280px}
+/* Phiên đăng nhập (components/admin/Sessions.tsx) */
+.acc-sess{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.acc-sess li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:11px 14px;border:1px solid var(--c-line);border-radius:8px}
+.acc-sess b{color:var(--a-ink)}
+.acc-sess small{flex-basis:100%;font-size:13px;color:var(--c-mute)}
+.acc-tag{display:inline-block;padding:1px 10px;border-radius:99px;font-size:12px;font-weight:600;background:#e6f0fb;color:#0B4F9C}
 @media(max-width:560px){.acc-grid{grid-template-columns:1fr}.acc-hero{padding:20px}.acc-card{padding:20px}.acc-act .btn{width:100%}}
 @media(prefers-reduced-motion:reduce){.acc-card{transition:none}}
 /* Khung xem trước đầu trang (Giao diện › Logo): hiện lại phần đầu trang mà admin vốn ẩn */
@@ -449,3 +458,9 @@ body:has(.adm-root){background:#F4F7FB}
   .adm-main table.t:not(.t-cards) th{height:34px;padding:0 10px}
   .adm-main table.t:not(.t-cards) td{padding:8px 10px;font-size:13.5px}
 }
+
+/* Ô đăng nhập lại khi phiên hết hạn giữa chừng: vẽ qua Portal ra body (ngoài .adm-main nên không dùng biến --c-*) */
+.adm-relogin{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;overflow:auto;background:rgba(11,47,94,.5)}
+.adm-relogin-card{width:min(520px,100%);background:#fff;border-radius:12px;box-shadow:0 24px 60px rgba(11,47,94,.3)}
+.adm-relogin-card .adm-root{padding:24px 26px 26px;margin:0}
+.adm-relogin-card .err{background:#fbeeee;border:1px solid #efc7c3;border-left:4px solid #b52532;color:#8f1d28;padding:10px 12px;border-radius:7px}

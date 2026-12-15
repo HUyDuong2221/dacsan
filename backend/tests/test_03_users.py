@@ -6,14 +6,14 @@ def test_user_management_and_role_matrix(client, auth):
     # chỉ admin quản lý user; validate đầu vào
     assert client.post(f"{A}/users", headers=auth, json={"email": "bad", "password": "12345678"}).status_code == 422
     assert client.post(f"{A}/users", headers=auth, json={"email": "x@y.vn", "password": "short"}).status_code == 422
-    assert client.post(f"{A}/users", headers=auth, json={"email": "x@y.vn", "password": "12345678", "role": "root"}).status_code == 422
-    ed = client.post(f"{A}/users", headers=auth, json={"email": "Editor@T.vn", "full_name": "BTV", "role": "editor", "password": "editor-pass-1"})
+    assert client.post(f"{A}/users", headers=auth, json={"email": "x@y.vn", "password": "hop-le-pass-1", "role": "root"}).status_code == 422
+    ed = client.post(f"{A}/users", headers=auth, json={"email": "Editor@T.vn", "full_name": "BTV", "role": "editor", "password": "bien-tap-pass-1"})
     co = client.post(f"{A}/users", headers=auth, json={"email": "ctv@t.vn", "role": "contributor", "password": "contrib-pass-1"})
     assert ed.status_code == 201 and co.status_code == 201 and ed.json()["email"] == "editor@t.vn"
     assert "password" not in ed.json() and "password_hash" not in ed.json()
-    assert client.post(f"{A}/users", headers=auth, json={"email": "editor@t.vn", "password": "12345678"}).status_code == 409
+    assert client.post(f"{A}/users", headers=auth, json={"email": "editor@t.vn", "password": "hop-le-pass-1"}).status_code == 409
 
-    _, h_ed = _login(client, "editor@t.vn", "editor-pass-1")
+    _, h_ed = _login(client, "editor@t.vn", "bien-tap-pass-1")
     _, h_co = _login(client, "ctv@t.vn", "contrib-pass-1")
     assert client.get(f"{A}/auth/me", headers=h_co).json()["role"] == "contributor"
 

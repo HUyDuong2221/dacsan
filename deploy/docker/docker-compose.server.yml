@@ -37,6 +37,7 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:?Cần đặt ADMIN_EMAIL trong .env}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Cần đặt ADMIN_PASSWORD trong .env}
       SEED_DEMO: ${SEED_DEMO:-false}
+      SESSION_IDLE_MINUTES: ${SESSION_IDLE_MINUTES:-60}   # phiên quản trị hết hạn sau chừng này phút không thao tác
       ALLOW_REGISTER: ${ALLOW_REGISTER:-false}   # true: cho phép tự đăng ký tài khoản quản trị (chờ duyệt)
       FORWARDED_HOPS: ${FORWARDED_HOPS:-1}   # IP thật = phần tử cuối X-Forwarded-For do reverse proxy (nginx/Caddy) ghi; không có reverse proxy thì đặt 0
       SMTP_HOST: ${SMTP_HOST:-}            # để trống: thư chỉ lưu ở Hộp thư đi, không gửi

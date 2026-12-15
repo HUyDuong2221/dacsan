@@ -46,6 +46,8 @@ ADMIN_EMAIL=admin@example.com
 ADMIN_PASSWORD=doi-mat-khau-admin
 SEED_DEMO=false
 ALLOW_REGISTER=false
+# Phiên đăng nhập quản trị hết hạn sau chừng này phút không thao tác (mặc định 60)
+SESSION_IDLE_MINUTES=60
 
 WEB_PORT=3000
 BACKEND_PORT=8000
@@ -162,6 +164,7 @@ put DATABASE_URL "$DB_URL" "$BE"
 for k in JWT_SECRET ADMIN_EMAIL ADMIN_PASSWORD SMTP_HOST SMTP_USER SMTP_PASSWORD SMTP_FROM CLAMAV_HOST; do put "$k" "$(cfg $k)" "$BE"; done
 put SEED_DEMO "$(cfg SEED_DEMO false)" "$BE"
 put ALLOW_REGISTER "$(cfg ALLOW_REGISTER false)" "$BE"
+put SESSION_IDLE_MINUTES "$(cfg SESSION_IDLE_MINUTES 60)" "$BE"
 put FORWARDED_HOPS "$(cfg FORWARDED_HOPS 0)" "$BE"
 put SMTP_PORT "$(cfg SMTP_PORT 587)" "$BE"
 put SMTP_SECURITY "$(cfg SMTP_SECURITY starttls)" "$BE"

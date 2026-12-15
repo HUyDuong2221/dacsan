@@ -46,12 +46,12 @@ def test_alembic_migrations_on_existing_db(tmp_path):
             cfg.attributes["connection"] = c
             command.upgrade(cfg, "head")
     tables = set(inspect(eng).get_table_names())
-    assert {"reviews", "submission_history", "alembic_version"} <= tables
+    assert {"reviews", "submission_history", "user_sessions", "alembic_version"} <= tables
     insp = inspect(eng)
     assert "toc_entry_id" in {col["name"] for col in insp.get_columns("submissions")}
     assert any(fk["referred_table"] == "toc_entries" for fk in insp.get_foreign_keys("submissions"))
     with eng.connect() as c:
-        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0016_user_totp"
+        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0017_user_sessions"
         assert c.execute(text("SELECT count(*) FROM pages")).scalar() == 3  # 3 trang khung
         assert [tuple(r) for r in c.execute(text("SELECT image_url, link, alt, position FROM banners"))] == [
             ("/media/banner/cu.jpg", "/issues", "Banner cũ", "top")]

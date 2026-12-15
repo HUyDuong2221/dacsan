@@ -53,6 +53,8 @@ ADMIN_EMAIL=admin@example.com
 ADMIN_PASSWORD=doi-mat-khau-admin
 SEED_DEMO=false
 ALLOW_REGISTER=false
+# Phiên đăng nhập quản trị hết hạn sau chừng này phút không thao tác (mặc định 60)
+SESSION_IDLE_MINUTES=60
 
 WEB_PORT=3000
 BACKEND_PORT=8000
@@ -181,6 +183,7 @@ $backendEnv = [ordered]@{
     ADMIN_PASSWORD   = $cfg['ADMIN_PASSWORD']
     SEED_DEMO        = Get-Cfg 'SEED_DEMO' 'false'
     ALLOW_REGISTER   = Get-Cfg 'ALLOW_REGISTER' 'false'
+    SESSION_IDLE_MINUTES = Get-Cfg 'SESSION_IDLE_MINUTES' '60'
     FORWARDED_HOPS   = Get-Cfg 'FORWARDED_HOPS' '0'
     SMTP_HOST        = Get-Cfg 'SMTP_HOST'
     SMTP_PORT        = Get-Cfg 'SMTP_PORT' '587'

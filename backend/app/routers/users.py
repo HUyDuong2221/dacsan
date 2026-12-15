@@ -14,7 +14,7 @@ from ..services import audit, mailer, totp
 from ..db import get_db
 from ..models import Role, User
 from ..permissions import ADMIN_ROLE, DEFAULT_ROLE
-from ..security import RESET_MINUTES, hash_password, make_reset_token, require
+from ..security import RESET_MINUTES, check_password, end_sessions, hash_password, make_reset_token, require
 from ..services.roles import role_by_code
 from .roles import can_assign
 
@@ -55,8 +55,6 @@ def _check(body: UserIn, creating: bool) -> None:
         raise HTTPException(422, "Thiếu email")
     if creating and not body.password:
         raise HTTPException(422, "Thiếu mật khẩu")
-    if body.password and len(body.password) < 8:
-        raise HTTPException(422, "Mật khẩu phải có ít nhất 8 ký tự")
 
 
 def _active_admins(db: Session, exclude_id: int | None = None) -> int:
@@ -94,6 +92,7 @@ def list_users(db: Session = Depends(get_db), me: User = Depends(require("users.
 def create_user(body: UserIn, request: Request, db: Session = Depends(get_db), me: User = Depends(require("users.manage"))):
     _check(body, creating=True)
     email = body.email.strip().lower()
+    check_password(body.password, email)
     if db.scalars(select(User).where(User.email == email)).first():
         raise HTTPException(409, "Email này đã có tài khoản")
     u = User(
@@ -115,6 +114,8 @@ def update_user(user_id: int, body: UserIn, request: Request, bg: BackgroundTask
                 me: User = Depends(require("users.manage"))):
     u = _manageable(db, me, user_id)
     _check(body, creating=False)
+    if body.password:  # để trống = giữ nguyên mật khẩu
+        check_password(body.password, body.email or u.email)
     changing = body.role is not None and body.role != u.role.code
     new_active = body.is_active if body.is_active is not None else u.is_active
     if u.id == me.id and (changing or not new_active):
@@ -133,6 +134,9 @@ def update_user(user_id: int, body: UserIn, request: Request, bg: BackgroundTask
     u.role, u.is_active = new_role, new_active
     if body.password:  # để trống = giữ nguyên mật khẩu
         u.password_hash = hash_password(body.password)
+    if body.password or not u.is_active:  # đặt mật khẩu mới hoặc khóa tài khoản: đăng xuất người đó khỏi mọi thiết bị
+        mine = getattr(request.state, "session", None)  # tự đặt lại mật khẩu của mình thì giữ phiên đang dùng
+        end_sessions(db, u.id, keep=mine.id if mine and u.id == me.id else None)
     approved = bool(u.pending and new_active)  # tài khoản tự đăng ký được quản trị viên bật hoạt động = duyệt
     mail_ids: list[int] = []
     if approved:

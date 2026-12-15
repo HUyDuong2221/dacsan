@@ -22,6 +22,9 @@ import SiteInfo from '@/components/admin/SiteInfo';
 import UserResetButton from '@/components/admin/UserResetButton';
 import TotpResetButton from '@/components/admin/TotpResetButton';
 import TwoFactor from '@/components/admin/TwoFactor';
+import Sessions from '@/components/admin/Sessions';
+import Portal from '@/components/ui/Portal';
+import { PASSWORD_HINT } from '@/components/admin/password';
 import { get } from '@/lib/api';
 import useCardTables from '@/components/admin/useCardTables';
 import './admin.css';
@@ -39,6 +42,10 @@ export default function Admin() {
   const [q, setQ] = useState('');
   const [newSubs, setNewSubs] = useState(0); // số bài gửi "Mới nhận", hiện cạnh mục Bài gửi
   const [pendingUsers, setPendingUsers] = useState(0); // tài khoản tự đăng ký chờ duyệt, cạnh mục Người dùng
+  // Phiên hết hạn giữa chừng (lâu không thao tác, bị đăng xuất từ thiết bị khác): hiện ô đăng nhập lại đè lên trang,
+  // KHÔNG gỡ trang đang mở, để bài đang soạn dở không mất. Nút "Đăng xuất" mới về màn hình đăng nhập.
+  const [expired, setExpired] = useState(false);
+  const sessionLost = () => setExpired(true);
 
   useEffect(() => {
     try { localStorage.removeItem('dacsan_token'); } catch {} // token cũ trong localStorage (trước khi chuyển sang cookie HttpOnly)
@@ -78,9 +85,33 @@ export default function Admin() {
   }, [navOpen]);
   useCardTables();
 
+  // Máy chủ chỉ thấy request, không thấy gõ phím: khi người dùng còn thao tác (đang gõ bài chưa lưu...) thì định kỳ
+  // gọi /auth/me để phiên không hết hạn. Rời máy lâu hơn idle_minutes thì phiên hết hạn như bình thường.
+  const idleMin = me?.idle_minutes || 60;
+  useEffect(() => {
+    if (!token || !me || expired) return;
+    let last = Date.now();
+    const mark = () => { last = Date.now(); };
+    const evs = ['keydown', 'pointerdown', 'wheel', 'touchstart'];
+    evs.forEach((e) => window.addEventListener(e, mark, { capture: true, passive: true }));
+    const every = Math.max(60, Math.min(300, (idleMin * 60) / 3)) * 1000;
+    const t = window.setInterval(() => {
+      if (Date.now() - last < every) adm('/auth/me', '').catch((e) => { if (e.status === 401) setExpired(true); });
+    }, every);
+    return () => { evs.forEach((e) => window.removeEventListener(e, mark, { capture: true })); window.clearInterval(t); };
+  }, [token, me?.email, idleMin, expired]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function relogged() {
+    try {
+      const m = await adm('/auth/me', '');
+      if (m.email !== me?.email) return window.location.reload(); // người khác đăng nhập: tải lại toàn bộ trang
+      setMe(m); setExpired(false);
+    } catch { window.location.reload(); }
+  }
+
   function logout() {
-    adm('/auth/logout', '', { method: 'POST' }).catch(() => {}); // xóa cookie phiên ở máy chủ
-    setToken(null);
+    adm('/auth/logout', '', { method: 'POST' }).catch(() => {}); // thu hồi phiên ở máy chủ và xóa cookie
+    setToken(null); setExpired(false);
   }
 
 
@@ -120,6 +151,16 @@ export default function Admin() {
 
   return (
     <div className="wrap page adm-root adm-app">
+      {expired && (
+        <Portal>
+          <div className="adm-relogin" role="dialog" aria-modal="true" aria-label="Đăng nhập lại">
+            <div className="adm-relogin-card">
+              <AuthScreen initialEmail={me.email} onLogin={relogged}
+                notice="Phiên đăng nhập đã hết hạn. Đăng nhập lại để tiếp tục, nội dung đang soạn trên trang vẫn được giữ nguyên." />
+            </div>
+          </div>
+        </Portal>
+      )}
       <div className="adm-top">
         <button type="button" className="adm-burger" aria-label="Mở menu quản trị" aria-expanded={navOpen} onClick={() => setNavOpen(true)}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
@@ -204,6 +245,12 @@ export default function Admin() {
             <span aria-hidden="true">›</span><b aria-current="page">{cur.title}</b>
           </nav>
           <div className="adm-head" key={cur.key}><h1 className="serif">{cur.title}</h1></div>
+          {me.weak_password && (
+            <div className="adm-weakpw" role="status">
+              <span>Mật khẩu của bạn chưa đạt chính sách mật khẩu hiện hành. Hãy đổi mật khẩu mới: {PASSWORD_HINT.charAt(0).toLowerCase() + PASSWORD_HINT.slice(1)}</span>
+              {cur.key !== 'password' && <button type="button" className="btn sm" onClick={() => { setPwView(true); window.scrollTo({ top: 0 }); }}>Đổi mật khẩu</button>}
+            </div>
+          )}
           <div className="adm-body" key={'b-' + cur.key}>
             {cur.key === 'users' && (
               <p className="muted" style={{ marginTop: 0, lineHeight: 1.7 }}>
@@ -213,52 +260,52 @@ export default function Admin() {
             )}
             {!tabs.length && <p className="muted" style={{ marginTop: 0 }}>Vai trò của bạn chưa được cấp chức năng nào. Hãy liên hệ quản trị viên.</p>}
             {cur.key === 'password' ? (
-              <AccountPage me={me} token={token} onSaved={(p) => setMe({ ...me, ...p })} onAuthError={logout} />
+              <AccountPage me={me} token={token} onSaved={(p) => setMe({ ...me, ...p })} onAuthError={sessionLost} />
             ) : cur.key === 'roles' ? (
-              <RoleAdmin token={token} onAuthError={logout} />
+              <RoleAdmin token={token} onAuthError={sessionLost} />
             ) : cur.key === 'spotlights' ? (
-              <SpotlightAdmin token={token} onAuthError={logout} />
+              <SpotlightAdmin token={token} onAuthError={sessionLost} />
             ) : cur.key === 'settings' ? (
-              <SiteInfo token={token} onAuthError={logout} />
+              <SiteInfo token={token} onAuthError={sessionLost} />
             ) : cur.key === 'logo' ? (
-              <ImageSetting token={token} onAuthError={logout} settingKey="logo_url" kind="logo"
+              <ImageSetting token={token} onAuthError={sessionLost} settingKey="logo_url" kind="logo"
                 label="Logo đặc san"
                 hint={LOGO_HINT}
                 doneText="Đã lưu. Logo mới sẽ hiện trên website." resetLabel="Dùng logo mặc định" />
             ) : cur.key === 'banner' ? (
-              <BannerAdmin token={token} onAuthError={logout} />
+              <BannerAdmin token={token} onAuthError={sessionLost} />
             ) : cur.key === 'menu' ? (
-              <NavMenuEditor token={token} onAuthError={logout} />
+              <NavMenuEditor token={token} onAuthError={sessionLost} />
             ) : cur.key === 'home' ? (
-              <HomeLayoutEditor token={token} onAuthError={logout} />
+              <HomeLayoutEditor token={token} onAuthError={sessionLost} />
             ) : cur.key === 'backups' ? (
-              <BackupView token={token} onAuthError={logout} />
+              <BackupView token={token} onAuthError={sessionLost} />
             ) : cur.key === 'outbox' ? (
-              <OutboxView token={token} can={can} onAuthError={logout} />
+              <OutboxView token={token} can={can} onAuthError={sessionLost} />
             ) : cur.key === 'stats' ? (
-              <StatsView token={token} onAuthError={logout} />
+              <StatsView token={token} onAuthError={sessionLost} />
             ) : cur.key === 'audit' ? (
-              <AuditLogView token={token} onAuthError={logout} />
+              <AuditLogView token={token} onAuthError={sessionLost} />
             ) : cur.key === 'submissions' ? (
-              <SubmissionsManager token={token} can={can} onAuthError={logout} />
+              <SubmissionsManager token={token} can={can} onAuthError={sessionLost} />
             ) : (
               <ResourceManager
-                key={cur.key} res={res} token={token} onAuthError={logout}
+                key={cur.key} res={res} token={token} onAuthError={sessionLost}
                 rowExtra={cur.key === 'issues' ? (row) => (
                   <>
-                    {can('toc.edit') && <IssueToc issue={row} token={token} can={can} onAuthError={logout} />}
-                    <IssuePreviewButton issue={row} token={token} onAuthError={logout} />
+                    {can('toc.edit') && <IssueToc issue={row} token={token} can={can} onAuthError={sessionLost} />}
+                    <IssuePreviewButton issue={row} token={token} onAuthError={sessionLost} />
                   </>
                 ) : cur.key === 'users' ? (row) => (
                   <>
-                    <UserResetButton user={row} token={token} onAuthError={logout} />
-                    <TotpResetButton user={row} token={token} onAuthError={logout} />
+                    <UserResetButton user={row} token={token} onAuthError={sessionLost} />
+                    <TotpResetButton user={row} token={token} onAuthError={sessionLost} />
                   </>
                 ) : cur.key === 'posts' ? (row) => (
                   row.published ? <a className="btn ghost sm" href={`/bai-viet/${row.slug}`} target="_blank" rel="noreferrer">Xem bài</a> : null
                 ) : undefined}
                 formExtra={cur.key === 'posts' ? (edit, setEdit, remountEditor) => (
-                  <PdfArticleImport token={token} edit={edit} setEdit={setEdit} remountEditor={remountEditor} onAuthError={logout} />
+                  <PdfArticleImport token={token} edit={edit} setEdit={setEdit} remountEditor={remountEditor} onAuthError={sessionLost} />
                 ) : undefined}
               />
             )}
@@ -281,7 +328,7 @@ function initials(name: string) {
   return t.toUpperCase();
 }
 
-function ChangePassword({ token, onAuthError }: { token: string; onAuthError: () => void }) {
+function ChangePassword({ token, onAuthError, onDone }: { token: string; onAuthError: () => void; onDone: () => void }) {
   const [oldP, setOld] = useState('');
   const [newP, setNew] = useState('');
   const [again, setAgain] = useState('');
@@ -295,13 +342,14 @@ function ChangePassword({ token, onAuthError }: { token: string; onAuthError: ()
     setBusy(true);
     try {
       await adm('/auth/change-password', token, { method: 'POST', body: JSON.stringify({ old_password: oldP, new_password: newP }) });
-      setMsg('Đã đổi mật khẩu'); setOld(''); setNew(''); setAgain('');
+      setMsg('Đã đổi mật khẩu. Các thiết bị khác đã bị đăng xuất.'); setOld(''); setNew(''); setAgain('');
+      onDone();
     } catch (e: any) { e.status === 401 ? onAuthError() : setErr(e.message); }
     setBusy(false);
   }
   return (
     <form className="acc-card" onSubmit={submit}>
-      <div className="acc-ch"><h2>Đổi mật khẩu</h2><p>Tối thiểu 8 ký tự, khác mật khẩu hiện tại.</p></div>
+      <div className="acc-ch"><h2>Đổi mật khẩu</h2><p>{PASSWORD_HINT} Phải khác mật khẩu hiện tại.</p></div>
       <div className="acc-grid one">
         <label className="acc-f">Mật khẩu hiện tại<input className="input" type="password" required value={oldP} onChange={(e) => setOld(e.target.value)} autoComplete="current-password" /></label>
         <label className="acc-f">Mật khẩu mới<input className="input" type="password" required minLength={8} value={newP} onChange={(e) => setNew(e.target.value)} autoComplete="new-password" /></label>
@@ -349,10 +397,11 @@ function ProfileForm({ me, token, onSaved, onAuthError, pwOpen, onTogglePw }: { 
   );
 }
 
-type Me = { email: string; full_name: string; role: string; role_name: string; permissions: string[]; phone?: string; position?: string; created_at?: string | null; totp_enabled?: boolean; totp_backup_left?: number };
+type Me = { email: string; full_name: string; role: string; role_name: string; permissions: string[]; phone?: string; position?: string; created_at?: string | null; totp_enabled?: boolean; totp_backup_left?: number; idle_minutes?: number; weak_password?: boolean };
 
 function AccountPage({ me, token, onSaved, onAuthError }: { me: Me; token: string; onSaved: (p: any) => void; onAuthError: () => void }) {
-  const [pwOpen, setPwOpen] = useState(false);
+  const [pwOpen, setPwOpen] = useState(!!me.weak_password); // mật khẩu chưa đạt chính sách: mở sẵn ô đổi mật khẩu
+  const refresh = () => adm('/auth/me', token).then(onSaved).catch(() => {});
   const since = me.created_at ? new Date(me.created_at).toLocaleDateString('vi-VN') : '';
   return (
     <div className="acc">
@@ -370,9 +419,10 @@ function AccountPage({ me, token, onSaved, onAuthError }: { me: Me; token: strin
       </header>
       <div className="acc-cols">
         <ProfileForm me={me} token={token} onSaved={onSaved} onAuthError={onAuthError} pwOpen={pwOpen} onTogglePw={() => setPwOpen(!pwOpen)} />
-        {pwOpen && <div id="acc-pw"><ChangePassword token={token} onAuthError={onAuthError} /></div>}
+        {pwOpen && <div id="acc-pw"><ChangePassword token={token} onAuthError={onAuthError} onDone={refresh} /></div>}
         <TwoFactor enabled={!!me.totp_enabled} backupLeft={me.totp_backup_left || 0} token={token} onAuthError={onAuthError}
-          onChanged={() => adm('/auth/me', token).then(onSaved).catch(() => {})} />
+          onChanged={refresh} />
+        <Sessions token={token} idleMinutes={me.idle_minutes || 60} onAuthError={onAuthError} />
       </div>
     </div>
   );

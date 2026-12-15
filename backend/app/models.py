@@ -430,6 +430,22 @@ class MailConfig(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
+class UserSession(Base):
+    """Một phiên đăng nhập (Alembic 0017). Token mang id phiên (`sid`): xóa dòng là thu hồi token ngay (đăng xuất, đổi mật
+    khẩu, đăng xuất thiết bị khác); last_seen quá SESSION_IDLE_MINUTES thì phiên hết hạn do không hoạt động."""
+
+    __tablename__ = "user_sessions"
+    __table_args__ = {"info": ALEMBIC_INFO}
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)  # ngẫu nhiên; chỉ nằm trong token đã ký bằng JWT_SECRET
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ip: Mapped[str] = mapped_column(String(64), default="")
+    user_agent: Mapped[str] = mapped_column(String(300), default="")
+    # mật khẩu dùng khi đăng nhập chưa đạt chính sách hiện hành: trang quản trị nhắc đổi
+    weak_password: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+
+
 class Setting(Base):
     """Cấu hình site dạng key/value (footer, lãnh đạo, giấy phép...)."""
 

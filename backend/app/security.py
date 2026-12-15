@@ -1,23 +1,62 @@
+import hashlib
 import ipaddress
+import secrets
 import time
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
-
-import hashlib
 
 import bcrypt
 import jwt
 from fastapi import Depends, HTTPException, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import delete, or_
 from sqlalchemy.orm import Session
 
 from .config import settings
 from .db import get_db
-from .models import User
+from .models import User, UserSession
 from .permissions import ALL_PERMISSIONS
 from .services import restore
 
 bearer = HTTPBearer(auto_error=False)
+
+# ---------- chính sách mật khẩu (mọi chỗ đặt mật khẩu: đổi, đặt lại, tự đăng ký, quản trị viên tạo/sửa người dùng) ----------
+PASSWORD_MIN = 8
+PASSWORD_RULE = "Mật khẩu cần ít nhất 8 ký tự và có ít nhất 3 trong 4 loại: chữ hoa, chữ thường, chữ số, ký tự đặc biệt"
+# mật khẩu đủ 3 loại ký tự nhưng nằm trong các danh sách hay bị dò (so sánh chữ thường)
+COMMON_PASSWORDS = {
+    "password1", "password1!", "password@1", "password@123", "password123!", "p@ssw0rd", "p@ssword", "p@ssword1", "p@ssw0rd1",
+    "passw0rd", "passw0rd!", "admin@123", "admin@1234", "admin123!", "admin123@", "admin@2025", "admin@2026", "abc@123",
+    "abc@1234", "abc@12345", "abcd@1234", "abc123!@#", "qwerty@123", "qwerty123!", "qwerty1!", "welcome@123", "welcome1!",
+    "123456aa@", "123456a@", "1234567a@", "12345678a@", "123@abc", "matkhau@123", "matkhau123!", "matkhau@1", "dacsan@123",
+    "danang@123", "vietnam@123", "iloveyou1!", "changeme1!", "123qwe!@#", "1qaz@wsx", "1qaz!qaz", "zaq1@wsx",
+}
+
+
+def password_problem(pw: str, email: str = "") -> str | None:
+    """Lý do mật khẩu không đạt chính sách, hoặc None nếu đạt."""
+    if len(pw) < PASSWORD_MIN:
+        return f"Mật khẩu phải có ít nhất {PASSWORD_MIN} ký tự"
+    if len(pw.encode()) > 72:  # bcrypt chỉ dùng 72 byte đầu
+        return "Mật khẩu quá dài (tối đa 72 byte; mỗi chữ có dấu tính 2–3 byte)"
+    kinds = (any(c.islower() for c in pw) + any(c.isupper() for c in pw) + any(c.isdigit() for c in pw)
+             + any(not c.isalnum() for c in pw))
+    if kinds < 3:
+        return PASSWORD_RULE
+    low = pw.lower()
+    local = email.strip().lower().split("@")[0]
+    if len(local) >= 4 and local in low:
+        return "Mật khẩu không được chứa tên tài khoản (phần trước @ của email)"
+    if low in COMMON_PASSWORDS:
+        return "Mật khẩu này quá phổ biến, dễ bị dò. Hãy chọn mật khẩu khác"
+    return None
+
+
+def check_password(pw: str, email: str = "") -> None:
+    problem = password_problem(pw, email)
+    if problem:
+        raise HTTPException(422, problem)
+
 
 def hash_password(p: str) -> str:
     return bcrypt.hashpw(p.encode(), bcrypt.gensalt()).decode()
@@ -30,10 +69,60 @@ def verify_password(p: str, h: str) -> bool:
         return False
 
 
-def make_token(user: User) -> str:
-    now = datetime.now(timezone.utc)
+def make_token(user: User, sid: str, now: datetime) -> str:
     exp = now + timedelta(hours=settings.jwt_hours)
-    return jwt.encode({"sub": str(user.id), "iat": now, "exp": exp}, settings.jwt_secret, "HS256")
+    return jwt.encode({"sub": str(user.id), "sid": sid, "iat": now, "exp": exp}, settings.jwt_secret, "HS256")
+
+
+# ---------- phiên đăng nhập phía máy chủ (bảng user_sessions) ----------
+SESSION_TOUCH_SECONDS = 60  # last_seen được ghi tối đa mỗi phút một lần, không ghi DB ở mọi request
+
+
+def _utc(dt: datetime) -> datetime:
+    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt  # SQLite trả datetime không múi giờ (UTC)
+
+
+def _idle() -> timedelta:
+    return timedelta(minutes=max(1, settings.session_idle_minutes))
+
+
+def purge_sessions(db: Session, now: datetime) -> None:
+    """Xóa phiên đã hết hạn (không hoạt động quá lâu, hoặc quá thời hạn tối đa jwt_hours)."""
+    db.execute(delete(UserSession).where(or_(UserSession.last_seen < now - _idle(),
+                                             UserSession.created_at < now - timedelta(hours=settings.jwt_hours)))
+               .execution_options(synchronize_session=False))  # không so datetime trong Python (SQLite trả không múi giờ)
+
+
+def start_session(db: Session, user: User, request: Request, weak_password: bool = False) -> str:
+    """Tạo phiên mới cho người dùng vừa đăng nhập đúng; trả token (JWT mang id phiên)."""
+    now = datetime.now(timezone.utc)
+    purge_sessions(db, now)
+    sid = secrets.token_urlsafe(24)
+    db.add(UserSession(id=sid, user_id=user.id, created_at=now, last_seen=now, ip=client_ip(request),
+                       user_agent=(request.headers.get("user-agent") or "")[:300], weak_password=weak_password))
+    db.commit()
+    return make_token(user, sid, now)
+
+
+def end_sessions(db: Session, user_id: int, keep: str | None = None) -> int:
+    """Thu hồi mọi phiên của một người dùng (trừ phiên `keep`). Người gọi tự commit. Trả số phiên đã thu hồi."""
+    q = delete(UserSession).where(UserSession.user_id == user_id)
+    if keep:
+        q = q.where(UserSession.id != keep)
+    return db.execute(q).rowcount or 0
+
+
+def token_session_id(request: Request) -> str | None:
+    """Id phiên trong token của request (kể cả token đã hết hạn), để đăng xuất xóa đúng phiên."""
+    token, _ = request_token(request)
+    if not token:
+        return None
+    try:
+        data = jwt.decode(token, settings.jwt_secret, algorithms=["HS256"], options={"verify_exp": False})
+    except jwt.PyJWTError:
+        return None
+    sid = data.get("sid")
+    return sid if isinstance(sid, str) and sid else None
 
 
 PREVIEW_HOURS = 2
@@ -122,9 +211,25 @@ def current_user(
         raise HTTPException(401, "Phiên đăng nhập không hợp lệ")
     if int(data.get("iat") or 0) < restore.revoked_before():  # id người dùng có thể đã đổi sau khi khôi phục
         raise HTTPException(401, "Dữ liệu vừa được khôi phục, vui lòng đăng nhập lại")
+    sid = data.get("sid")
+    if not isinstance(sid, str) or not sid:  # token cấp trước khi có bảng phiên
+        raise HTTPException(401, "Phiên đăng nhập không hợp lệ, vui lòng đăng nhập lại")
     user = db.get(User, int(data["sub"]))
     if not user or not user.is_active:
         raise HTTPException(401, "Tài khoản không tồn tại hoặc đã bị khóa")
+    sess = db.get(UserSession, sid)
+    if not sess or sess.user_id != user.id:  # đã đăng xuất, đổi mật khẩu hoặc bị đăng xuất từ thiết bị khác
+        raise HTTPException(401, "Phiên đăng nhập đã kết thúc, vui lòng đăng nhập lại")
+    now = datetime.now(timezone.utc)
+    idle = now - _utc(sess.last_seen)
+    if idle > _idle():
+        db.delete(sess)
+        db.commit()
+        raise HTTPException(401, "Phiên đăng nhập đã hết hạn do lâu không thao tác, vui lòng đăng nhập lại")
+    if idle.total_seconds() >= SESSION_TOUCH_SECONDS:
+        sess.last_seen = now
+        db.commit()
+    request.state.session = sess
     return user
 
 
