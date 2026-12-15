@@ -5,7 +5,7 @@ Các phản hồi không cho biết một email có tài khoản hay không (ch�
 """
 import re
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -15,8 +15,9 @@ from ..services import audit, mailer
 from ..db import get_db
 from ..models import User
 from ..permissions import ALL_PERMISSIONS, DEFAULT_ROLE
-from ..security import (RESET_MINUTES, check_login_allowed, client_ip, current_user, forgot_limiter, hash_password,
-                        make_reset_token, make_token, record_fail, register_limiter, reset_token_user, verify_password)
+from ..security import (RESET_MINUTES, check_login_allowed, clear_session_cookie, client_ip, current_user, forgot_limiter, hash_password,
+                        make_reset_token, make_token, record_fail, register_limiter, reset_token_user, set_session_cookie,
+                        verify_password)
 from ..services.roles import role_by_code
 from .users import EMAIL_RE
 
@@ -31,7 +32,7 @@ class LoginIn(BaseModel):
 
 
 @router.post("/login")
-def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
+def login(body: LoginIn, request: Request, response: Response, db: Session = Depends(get_db)):
     email = body.email.strip().lower()[:255]
     ip = check_login_allowed(request, email)
     user = db.scalars(select(User).where(User.email == email)).first()
@@ -46,7 +47,16 @@ def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
     if not user.is_active:
         audit.note(request, "Tài khoản đã bị khóa")
         raise HTTPException(401, "Tài khoản đã bị khóa, hãy liên hệ quản trị viên")
-    return {"token": make_token(user), "email": user.email, "full_name": user.full_name, **role_info(user)}
+    token = make_token(user)
+    set_session_cookie(response, token)
+    # token vẫn trả về trong body cho script gọi API (Authorization: Bearer); trang quản trị chỉ dùng cookie
+    return {"token": token, "email": user.email, "full_name": user.full_name, **role_info(user)}
+
+
+@router.post("/logout")
+def logout(response: Response):
+    clear_session_cookie(response)
+    return {"ok": True}
 
 
 def role_info(user: User) -> dict:

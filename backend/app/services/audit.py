@@ -29,7 +29,7 @@ ENTITY_LABELS = {
     "backups": "Sao lưu", "pdf-articles": "Bài từ PDF", "posts": "Bài viết", "spotlights": "Tiêu điểm", "submissions_public": "Bài gửi (tác giả)",
 }
 ACTION_LABELS = {
-    "create": "Thêm", "update": "Sửa", "delete": "Xóa", "login": "Đăng nhập", "login_failed": "Đăng nhập thất bại",
+    "create": "Thêm", "update": "Sửa", "delete": "Xóa", "login": "Đăng nhập", "logout": "Đăng xuất", "login_failed": "Đăng nhập thất bại",
     "change_password": "Đổi mật khẩu", "upload": "Tải tệp lên", "merge": "Gộp chuyên mục", "import": "Nhập mục lục từ PDF", "extract": "Lấy bài từ PDF",
     "decision": "Quyết định biên tập", "reviews": "Phân công phản biện", "remind": "Nhắc hạn phản biện",
     "link": "Tạo lại liên kết phản biện", "toc-entry": "Đưa vào mục lục", "email": "Gửi email cho tác giả",
@@ -81,11 +81,13 @@ def classify(method: str, path: str, status: int) -> tuple[str, str, str | None]
 
 
 def _user_id_from(request: Request) -> int | None:
-    auth = request.headers.get("authorization", "")
-    if not auth.lower().startswith("bearer "):
+    from ..security import request_token  # import muộn: security import services.restore
+
+    token, _ = request_token(request)
+    if not token:
         return None
     try:
-        return int(jwt.decode(auth[7:], settings.jwt_secret, algorithms=["HS256"])["sub"])
+        return int(jwt.decode(token, settings.jwt_secret, algorithms=["HS256"])["sub"])
     except (jwt.PyJWTError, KeyError, ValueError):
         return None
 

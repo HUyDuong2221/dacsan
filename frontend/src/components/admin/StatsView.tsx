@@ -58,7 +58,7 @@ export default function StatsView({ token, onAuthError }: { token: string; onAut
   async function exportXlsx() {
     setXls(true); setErr('');
     try {
-      const r = await fetch(`/api/v1/admin/stats/export?date_from=${from}&date_to=${to}`, { headers: { Authorization: `Bearer ${token}` } });
+      const r = await fetch(`/api/v1/admin/stats/export?date_from=${from}&date_to=${to}`, { credentials: 'same-origin' });
       if (r.status === 401) return onAuthError();
       if (!r.ok) throw new Error('Không xuất được tệp Excel');
       const url = URL.createObjectURL(await r.blob());

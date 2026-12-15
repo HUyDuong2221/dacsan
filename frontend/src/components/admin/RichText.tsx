@@ -22,7 +22,7 @@ function uploadPlugin(token: string) {
         const file: File = await loader.file;
         const fd = new FormData();
         fd.append('file', file);
-        const r = await fetch('/api/v1/admin/upload', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd });
+        const r = await fetch('/api/v1/admin/upload', { method: 'POST', headers: { 'X-Requested-With': 'dacsan' }, body: fd });
         const d = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : 'Tải ảnh lên thất bại');
         return { default: d.url };
@@ -37,7 +37,7 @@ const IMG_EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg
 async function uploadImage(token: string, blob: Blob, ext: string): Promise<string> {
   const fd = new FormData();
   fd.append('file', new File([blob], `word.${ext}`, { type: blob.type }));
-  const r = await fetch('/api/v1/admin/upload', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd });
+  const r = await fetch('/api/v1/admin/upload', { method: 'POST', headers: { 'X-Requested-With': 'dacsan' }, body: fd });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : 'Tải ảnh lên thất bại');
   return d.url;
