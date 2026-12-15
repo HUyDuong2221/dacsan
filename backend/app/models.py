@@ -1,7 +1,8 @@
 import secrets
 from datetime import date, datetime
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import (JSON, BigInteger, Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, false,
+                        func)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from .permissions import ADMIN_ROLE, ALL_PERMISSIONS, expand
@@ -57,6 +58,11 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     # tự đăng ký ở trang đăng nhập, chờ quản trị viên duyệt (cột thêm bằng Alembic 0007)
     pending: Mapped[bool] = mapped_column(Boolean, default=False)
+    # xác thực hai lớp TOTP (Alembic 0016, xem services/totp.py); totp_secret có thể đã lưu khi đang cài, chưa bật
+    totp_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    totp_secret: Mapped[str | None] = mapped_column(Text, nullable=True)
+    totp_backup: Mapped[str | None] = mapped_column(Text, nullable=True)
+    totp_last_step: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     def can(self, *permissions: str) -> bool:

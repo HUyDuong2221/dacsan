@@ -1,4 +1,4 @@
-"""Tài khoản (/auth): đăng nhập, thông tin phiên, đổi mật khẩu; và các thao tác không cần đăng nhập:
+"""Tài khoản (/auth): đăng nhập, thông tin phiên, đổi mật khẩu, xác thực hai lớp (TOTP); và các thao tác không cần đăng nhập:
 quên mật khẩu, đặt lại mật khẩu, tự đăng ký (chờ quản trị viên duyệt).
 
 Các phản hồi không cho biết một email có tài khoản hay không (chống dò tài khoản).
@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..config import settings
-from ..services import audit, mailer
+from ..services import audit, mailer, totp
 from ..db import get_db
 from ..models import User
 from ..permissions import ALL_PERMISSIONS, DEFAULT_ROLE
@@ -29,6 +29,10 @@ GENERIC_FORGOT = "Nếu email này có tài khoản đang hoạt động, hệ t
 class LoginIn(BaseModel):
     email: str
     password: str
+    otp: str = ""  # mã xác thực hai lớp (6 số từ ứng dụng, hoặc mã dự phòng) khi tài khoản đã bật 2FA
+
+
+MFA_REQUIRED = {"message": "Nhập mã xác thực hai lớp từ ứng dụng trên điện thoại", "mfa_required": True}
 
 
 @router.post("/login")
@@ -47,6 +51,16 @@ def login(body: LoginIn, request: Request, response: Response, db: Session = Dep
     if not user.is_active:
         audit.note(request, "Tài khoản đã bị khóa")
         raise HTTPException(401, "Tài khoản đã bị khóa, hãy liên hệ quản trị viên")
+    if user.totp_enabled:
+        # mật khẩu đúng nhưng chưa có mã: trang đăng nhập hiện ô nhập mã rồi gửi lại cả mật khẩu lẫn mã
+        if not body.otp.strip():
+            audit.note(request, "Mật khẩu đúng, chờ mã xác thực hai lớp")
+            raise HTTPException(401, MFA_REQUIRED)
+        if not totp.verify(user, body.otp):
+            record_fail(ip, email)
+            audit.note(request, "Sai mã xác thực hai lớp")
+            raise HTTPException(401, {**MFA_REQUIRED, "message": "Mã xác thực không đúng hoặc đã dùng"})
+        db.commit()  # lưu bước thời gian đã dùng / mã dự phòng đã dùng
     token = make_token(user)
     set_session_cookie(response, token)
     # token vẫn trả về trong body cho script gọi API (Authorization: Bearer); trang quản trị chỉ dùng cookie
@@ -67,7 +81,95 @@ def role_info(user: User) -> dict:
 
 def profile_dict(user: User) -> dict:
     return {"email": user.email, **role_info(user), "full_name": user.full_name, "phone": user.phone or "",
-            "position": user.position or "", "created_at": user.created_at.isoformat() if user.created_at else None}
+            "position": user.position or "", "created_at": user.created_at.isoformat() if user.created_at else None,
+            "totp_enabled": bool(user.totp_enabled),
+            "totp_backup_left": totp.backup_left(user.totp_backup) if user.totp_enabled else 0}
+
+
+# ---------- xác thực hai lớp (TOTP) ----------
+class TotpSetupIn(BaseModel):
+    password: str
+
+
+class TotpCodeIn(BaseModel):
+    code: str
+
+
+class TotpConfirmIn(BaseModel):
+    password: str
+    code: str
+
+
+def _recheck_password(request: Request, user: User, password: str) -> str:
+    """Thao tác nhạy cảm với 2FA phải nhập lại mật khẩu (phiên bị lấy cắp không tự tắt được 2FA). Chung bộ đếm sai với đăng nhập."""
+    ip = check_login_allowed(request, user.email)
+    if not verify_password(password, user.password_hash):
+        record_fail(ip, user.email)
+        audit.note(request, "Sai mật khẩu")
+        raise HTTPException(400, "Mật khẩu không đúng")
+    return ip
+
+
+@router.post("/totp-setup")
+def totp_setup(body: TotpSetupIn, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Bước 1: tạo khóa bí mật mới (chưa bật), trả mã QR để quét bằng ứng dụng xác thực."""
+    if user.totp_enabled:
+        raise HTTPException(409, "Xác thực hai lớp đã được bật")
+    _recheck_password(request, user, body.password)
+    secret = totp.new_secret()
+    user.totp_secret = totp.encrypt(secret)
+    user.totp_last_step = None
+    audit.note(request, f"Bắt đầu cài xác thực hai lớp cho {user.email}")
+    db.commit()
+    uri = totp.otpauth_uri(secret, user.email)
+    return {"secret": secret, "uri": uri, "qr_svg": totp.qr_svg(uri)}
+
+
+@router.post("/totp-enable")
+def totp_enable(body: TotpCodeIn, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Bước 2: nhập mã từ ứng dụng để xác nhận đã quét đúng; bật 2FA và trả mã dự phòng (chỉ hiện một lần)."""
+    if user.totp_enabled:
+        raise HTTPException(409, "Xác thực hai lớp đã được bật")
+    secret = totp.decrypt(user.totp_secret)
+    if not secret:
+        raise HTTPException(400, "Hãy bắt đầu lại bước cài đặt")
+    step = totp.match_step(secret, body.code)
+    if step is None:
+        raise HTTPException(400, "Mã không đúng. Kiểm tra giờ trên điện thoại và nhập mã mới nhất")
+    codes, stored = totp.new_backup_codes()
+    user.totp_enabled, user.totp_last_step, user.totp_backup = True, step, stored
+    audit.note(request, f"Bật xác thực hai lớp cho {user.email}")
+    db.commit()
+    return {"backup_codes": codes}
+
+
+@router.post("/totp-disable")
+def totp_disable(body: TotpConfirmIn, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    if not user.totp_enabled:
+        raise HTTPException(409, "Xác thực hai lớp chưa bật")
+    ip = _recheck_password(request, user, body.password)
+    if not totp.verify(user, body.code):
+        record_fail(ip, user.email)
+        raise HTTPException(400, "Mã xác thực không đúng hoặc đã dùng")
+    totp.disable(user)
+    audit.note(request, f"Tắt xác thực hai lớp cho {user.email}")
+    db.commit()
+    return {"ok": True}
+
+
+@router.post("/totp-backup")
+def totp_backup(body: TotpConfirmIn, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Tạo bộ mã dự phòng mới (bộ cũ hết hiệu lực)."""
+    if not user.totp_enabled:
+        raise HTTPException(409, "Xác thực hai lớp chưa bật")
+    ip = _recheck_password(request, user, body.password)
+    if not totp.verify(user, body.code):
+        record_fail(ip, user.email)
+        raise HTTPException(400, "Mã xác thực không đúng hoặc đã dùng")
+    codes, user.totp_backup = totp.new_backup_codes()
+    audit.note(request, f"Tạo lại mã dự phòng xác thực hai lớp cho {user.email}")
+    db.commit()
+    return {"backup_codes": codes}
 
 
 @router.get("/me")

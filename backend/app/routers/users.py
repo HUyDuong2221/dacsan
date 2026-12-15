@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..services import audit, mailer
+from ..services import audit, mailer, totp
 from ..db import get_db
 from ..models import Role, User
 from ..permissions import ADMIN_ROLE, DEFAULT_ROLE
@@ -32,6 +32,7 @@ def user_dict(u: User) -> dict:
         "role_name": u.role.name,
         "is_active": u.is_active,
         "pending": bool(u.pending),
+        "totp_enabled": bool(u.totp_enabled),
         "status_label": "Chờ duyệt" if u.pending else ("Đang hoạt động" if u.is_active else "Đã khóa"),
         "created_at": u.created_at.isoformat() if u.created_at else None,
     }
@@ -170,6 +171,20 @@ def send_reset_link(user_id: int, request: Request, bg: BackgroundTasks, db: Ses
     db.commit()
     bg.add_task(mailer.deliver, [row.id])
     return {"message": f"Đã gửi liên kết đặt lại mật khẩu tới {u.email}", "link": link, "minutes": RESET_MINUTES}
+
+
+@router.post("/{user_id}/totp-reset")
+def reset_totp(user_id: int, request: Request, db: Session = Depends(get_db), me: User = Depends(require("users.manage"))):
+    """Tắt xác thực hai lớp cho người dùng mất điện thoại và mã dự phòng; họ đăng nhập bằng mật khẩu rồi bật lại."""
+    u = _manageable(db, me, user_id)
+    if u.id == me.id:
+        raise HTTPException(422, "Tự tắt xác thực hai lớp ở trang Tài khoản của tôi")
+    if not u.totp_enabled:
+        raise HTTPException(409, "Tài khoản này chưa bật xác thực hai lớp")
+    totp.disable(u)
+    audit.note(request, f"Tắt xác thực hai lớp cho {u.email}")
+    db.commit()
+    return {"message": f"Đã tắt xác thực hai lớp cho {u.email}"}
 
 
 @router.delete("/{user_id}", status_code=204)

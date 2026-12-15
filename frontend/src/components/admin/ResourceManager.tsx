@@ -35,8 +35,9 @@ export async function adm(path: string, token: string, init: RequestInit = {}) {
   const data = await r.json().catch(() => ({}));
   if (!r.ok) {
     const d = data.detail;
-    const e: any = new Error(typeof d === 'string' ? d : 'Có lỗi xảy ra');
+    const e: any = new Error(typeof d === 'string' ? d : (typeof d?.message === 'string' ? d.message : 'Có lỗi xảy ra'));
     e.status = r.status;
+    e.detail = d; // ví dụ { message, mfa_required } khi đăng nhập cần mã xác thực hai lớp
     throw e;
   }
   return data;

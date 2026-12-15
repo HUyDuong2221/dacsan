@@ -20,6 +20,8 @@ import IssuePreviewButton from '@/components/admin/IssuePreviewButton';
 import SpotlightAdmin from '@/components/admin/SpotlightAdmin';
 import SiteInfo from '@/components/admin/SiteInfo';
 import UserResetButton from '@/components/admin/UserResetButton';
+import TotpResetButton from '@/components/admin/TotpResetButton';
+import TwoFactor from '@/components/admin/TwoFactor';
 import { get } from '@/lib/api';
 import useCardTables from '@/components/admin/useCardTables';
 import './admin.css';
@@ -248,7 +250,10 @@ export default function Admin() {
                     <IssuePreviewButton issue={row} token={token} onAuthError={logout} />
                   </>
                 ) : cur.key === 'users' ? (row) => (
-                  <UserResetButton user={row} token={token} onAuthError={logout} />
+                  <>
+                    <UserResetButton user={row} token={token} onAuthError={logout} />
+                    <TotpResetButton user={row} token={token} onAuthError={logout} />
+                  </>
                 ) : cur.key === 'posts' ? (row) => (
                   row.published ? <a className="btn ghost sm" href={`/bai-viet/${row.slug}`} target="_blank" rel="noreferrer">Xem bài</a> : null
                 ) : undefined}
@@ -344,7 +349,7 @@ function ProfileForm({ me, token, onSaved, onAuthError, pwOpen, onTogglePw }: { 
   );
 }
 
-type Me = { email: string; full_name: string; role: string; role_name: string; permissions: string[]; phone?: string; position?: string; created_at?: string | null };
+type Me = { email: string; full_name: string; role: string; role_name: string; permissions: string[]; phone?: string; position?: string; created_at?: string | null; totp_enabled?: boolean; totp_backup_left?: number };
 
 function AccountPage({ me, token, onSaved, onAuthError }: { me: Me; token: string; onSaved: (p: any) => void; onAuthError: () => void }) {
   const [pwOpen, setPwOpen] = useState(false);
@@ -366,6 +371,8 @@ function AccountPage({ me, token, onSaved, onAuthError }: { me: Me; token: strin
       <div className="acc-cols">
         <ProfileForm me={me} token={token} onSaved={onSaved} onAuthError={onAuthError} pwOpen={pwOpen} onTogglePw={() => setPwOpen(!pwOpen)} />
         {pwOpen && <div id="acc-pw"><ChangePassword token={token} onAuthError={onAuthError} /></div>}
+        <TwoFactor enabled={!!me.totp_enabled} backupLeft={me.totp_backup_left || 0} token={token} onAuthError={onAuthError}
+          onChanged={() => adm('/auth/me', token).then(onSaved).catch(() => {})} />
       </div>
     </div>
   );
