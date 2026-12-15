@@ -89,7 +89,7 @@ export default function SubmissionsManager({ token, can, onAuthError }: { token:
   }
 
   async function download(s: any) {
-    const r = await fetch(`/api/v1/admin/submissions/${s.id}/file`, { headers: { Authorization: `Bearer ${token}` } });
+    const r = await fetch(`/api/v1/admin/submissions/${s.id}/file`, { credentials: 'same-origin' });
     if (!r.ok) return setErr('Không tải được bản thảo');
     const url = URL.createObjectURL(await r.blob());
     const a = document.createElement('a');

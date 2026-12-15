@@ -24,6 +24,8 @@ import { get } from '@/lib/api';
 import useCardTables from '@/components/admin/useCardTables';
 import './admin.css';
 
+const SESSION = 'session'; // dấu hiệu đã đăng nhập; token thật nằm trong cookie HttpOnly
+
 export default function Admin() {
   const [token, setToken] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -37,8 +39,9 @@ export default function Admin() {
   const [pendingUsers, setPendingUsers] = useState(0); // tài khoản tự đăng ký chờ duyệt, cạnh mục Người dùng
 
   useEffect(() => {
-    try { setToken(localStorage.getItem('dacsan_token')); } catch {}
-    setReady(true);
+    try { localStorage.removeItem('dacsan_token'); } catch {} // token cũ trong localStorage (trước khi chuyển sang cookie HttpOnly)
+    // khôi phục phiên từ cookie HttpOnly: JS không đọc được token, chỉ hỏi máy chủ xem còn đăng nhập không
+    adm('/auth/me', '').then(() => setToken(SESSION)).catch(() => {}).finally(() => setReady(true));
   }, []);
 
   useEffect(() => {
@@ -74,7 +77,7 @@ export default function Admin() {
   useCardTables();
 
   function logout() {
-    try { localStorage.removeItem('dacsan_token'); } catch {}
+    adm('/auth/logout', '', { method: 'POST' }).catch(() => {}); // xóa cookie phiên ở máy chủ
     setToken(null);
   }
 
@@ -82,7 +85,7 @@ export default function Admin() {
   if (!ready) return null;
   if (!token)
     return (
-      <AuthScreen onLogin={(t) => { try { localStorage.setItem('dacsan_token', t); } catch {} setToken(t); }} />
+      <AuthScreen onLogin={() => setToken(SESSION)} />
     );
 
   if (!me) return <div className="wrap page"><p className="muted">Đang tải…</p></div>;

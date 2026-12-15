@@ -16,6 +16,8 @@ os.environ["ADMIN_PASSWORD"] = "secret-pass"
 os.environ["ALLOW_REGISTER"] = "true"  # test_10 kiểm tra luồng tự đăng ký
 
 import pytest  # noqa: E402
+from http.cookiejar import DefaultCookiePolicy  # noqa: E402
+
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import event  # noqa: E402
 
@@ -48,6 +50,15 @@ def client():
         db.add(User(email="admin@test.vn", password_hash=hash_password("secret-pass"), role=role_by_code(db, "admin")))
         db.commit()
         seed(db)
+    c = TestClient(app)
+    # client dùng chung không giữ cookie phiên: các test khác xác thực bằng header Bearer và có test kiểm "chưa đăng nhập" = 401
+    c.cookies.jar.set_policy(DefaultCookiePolicy(allowed_domains=[]))
+    return c
+
+
+@pytest.fixture()
+def cookie_client(client):
+    """Client riêng giữ cookie như trình duyệt thật (test phiên đăng nhập bằng cookie HttpOnly)."""
     return TestClient(app)
 
 

@@ -43,7 +43,7 @@ export default function PdfArticleImport({ token, edit, setEdit, remountEditor, 
         const n = Number(v);
         if (!Number.isInteger(n) || n < 1 || n > up.page_count) return undefined;
         try {
-          const r = await fetch(`/api/v1/admin/pdf-articles/${up.token}/page/${n}`, { headers: { Authorization: `Bearer ${token}` } });
+          const r = await fetch(`/api/v1/admin/pdf-articles/${up.token}/page/${n}`, { credentials: 'same-origin' });
           if (!r.ok) return undefined;
           const u = URL.createObjectURL(await r.blob());
           urls.push(u);

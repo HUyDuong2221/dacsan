@@ -23,11 +23,13 @@ export type FieldDef = {
 };
 export type ResourceDef = { key: string; title: string; fields: FieldDef[]; readonly?: boolean; noDelete?: boolean; addLabel?: string; editLabel?: string; hideId?: boolean };
 
+// Phiên đăng nhập nằm trong cookie HttpOnly (trình duyệt tự gửi); `token` chỉ là dấu hiệu đã đăng nhập, không dùng để xác thực.
+// Header X-Requested-With là lớp chống CSRF mà backend đòi với cookie.
 export async function adm(path: string, token: string, init: RequestInit = {}) {
   const isForm = init.body instanceof FormData;
   const r = await fetch(`/api/v1/admin${path}`, {
     ...init,
-    headers: { Authorization: `Bearer ${token}`, ...(isForm ? {} : { 'Content-Type': 'application/json' }), ...(init.headers || {}) },
+    headers: { 'X-Requested-With': 'dacsan', ...(isForm ? {} : { 'Content-Type': 'application/json' }), ...(init.headers || {}) },
   });
   if (r.status === 204) return null;
   const data = await r.json().catch(() => ({}));

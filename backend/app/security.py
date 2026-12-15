@@ -7,7 +7,7 @@ import hashlib
 
 import bcrypt
 import jwt
-from fastapi import Depends, HTTPException, Request
+from fastapi import Depends, HTTPException, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -80,14 +80,42 @@ def preview_issue_id(token: str | None) -> int | None:
     return data.get("issue") if data.get("purpose") == "preview" else None
 
 
+SESSION_COOKIE = "dacsan_session"
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+CSRF_HEADER = "x-requested-with"  # trình duyệt không cho trang khác gửi header tùy biến này khi chưa được CORS cho phép
+
+
+def set_session_cookie(response: Response, token: str) -> None:
+    """Phiên đăng nhập nằm trong cookie HttpOnly: JavaScript (kể cả mã XSS) không đọc được token.
+    Secure khi SITE_URL là https; SameSite=Strict + header X-Requested-With chặn CSRF."""
+    response.set_cookie(SESSION_COOKIE, token, max_age=settings.jwt_hours * 3600, path="/api", httponly=True,
+                        secure=settings.site_url.lower().startswith("https://"), samesite="strict")
+
+
+def clear_session_cookie(response: Response) -> None:
+    response.delete_cookie(SESSION_COOKIE, path="/api")
+
+
+def request_token(request: Request) -> tuple[str | None, bool]:
+    """(token, từ cookie?). Header Authorization (dùng cho script/Swagger) được ưu tiên hơn cookie."""
+    auth = request.headers.get("authorization", "")
+    if auth.lower().startswith("bearer ") and auth[7:].strip():
+        return auth[7:].strip(), False
+    cookie = request.cookies.get(SESSION_COOKIE)
+    return (cookie, True) if cookie else (None, False)
+
+
 def current_user(
-    cred: HTTPAuthorizationCredentials | None = Depends(bearer), db: Session = Depends(get_db)
+    request: Request, cred: HTTPAuthorizationCredentials | None = Depends(bearer), db: Session = Depends(get_db)
 ) -> User:
     """Người dùng đăng nhập hợp lệ. Vai trò và trạng thái được đọc lại từ DB ở mỗi request nên có hiệu lực ngay."""
-    if not cred:
+    token, from_cookie = request_token(request)
+    if not token:
         raise HTTPException(401, "Chưa đăng nhập")
+    if from_cookie and request.method not in SAFE_METHODS and not request.headers.get(CSRF_HEADER):
+        raise HTTPException(403, "Thiếu header chống CSRF")
     try:
-        data = jwt.decode(cred.credentials, settings.jwt_secret, algorithms=["HS256"])
+        data = jwt.decode(token, settings.jwt_secret, algorithms=["HS256"])
     except jwt.PyJWTError:
         raise HTTPException(401, "Phiên đăng nhập không hợp lệ")
     if data.get("purpose") or not str(data.get("sub", "")).isdigit():  # token xem trước... không phải phiên đăng nhập
