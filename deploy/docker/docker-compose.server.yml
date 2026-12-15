@@ -39,6 +39,7 @@ services:
       SEED_DEMO: ${SEED_DEMO:-false}
       SESSION_IDLE_MINUTES: ${SESSION_IDLE_MINUTES:-60}   # phiên quản trị hết hạn sau chừng này phút không thao tác
       UPLOAD_LIMIT: ${UPLOAD_LIMIT:-30}   # số lần tải tệp lên tối đa của mỗi tài khoản trong 15 phút
+      REQUIRE_2FA: ${REQUIRE_2FA:-true}   # tài khoản có quyền nhạy cảm phải bật xác thực hai lớp
       ALLOW_REGISTER: ${ALLOW_REGISTER:-false}   # true: cho phép tự đăng ký tài khoản quản trị (chờ duyệt)
       FORWARDED_HOPS: ${FORWARDED_HOPS:-1}   # IP thật = phần tử cuối X-Forwarded-For do reverse proxy (nginx/Caddy) ghi; không có reverse proxy thì đặt 0
       SMTP_HOST: ${SMTP_HOST:-}            # để trống: thư chỉ lưu ở Hộp thư đi, không gửi

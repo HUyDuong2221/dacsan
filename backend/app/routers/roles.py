@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from ..config import settings
 from ..db import get_db
 from ..models import Role, User
 from ..permissions import ALL_PERMISSIONS, LABELS, PERMISSION_GROUPS, SYSTEM_ROLES, expand
@@ -53,8 +54,10 @@ def list_roles(db: Session = Depends(get_db), me: User = Depends(require("users.
 def list_permissions(me: User = Depends(require("roles.manage"))):
     """Mọi chức năng của hệ thống, theo nhóm; grantable = người đang đăng nhập được phép cấp."""
     have = me.role.permission_set
+    totp = " Người được cấp phải bật xác thực hai lớp mới dùng được trang quản trị." if settings.require_2fa else ""
     return [{"title": g["title"], "items": [
-        {"key": p["key"], "label": p["label"], "hint": p.get("hint", ""), "requires": p.get("requires", []),
+        {"key": p["key"], "label": p["label"], "hint": p.get("hint", "") + (totp if p.get("sensitive") else ""),
+         "requires": p.get("requires", []),
          "sensitive": bool(p.get("sensitive")), "grantable": p["key"] in have}
         for p in g["items"]]} for g in PERMISSION_GROUPS]
 

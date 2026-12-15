@@ -96,7 +96,9 @@ export default function Admin() {
     evs.forEach((e) => window.addEventListener(e, mark, { capture: true, passive: true }));
     const every = Math.max(60, Math.min(300, (idleMin * 60) / 3)) * 1000;
     const t = window.setInterval(() => {
-      if (Date.now() - last < every) adm('/auth/me', '').catch((e) => { if (e.status === 401) setExpired(true); });
+      if (Date.now() - last < every) adm('/auth/me', '')
+        .then((m: Me) => { if (m.totp_required && !m.totp_enabled) setMe(m); }) // vừa được cấp quyền nhạy cảm
+        .catch((e) => { if (e.status === 401) setExpired(true); });
     }, every);
     return () => { evs.forEach((e) => window.removeEventListener(e, mark, { capture: true })); window.clearInterval(t); };
   }, [token, me?.email, idleMin, expired]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -122,6 +124,10 @@ export default function Admin() {
     );
 
   if (!me) return <div className="wrap page"><p className="muted">Đang tải…</p></div>;
+
+  // Tài khoản có quyền nhạy cảm chưa bật 2FA: máy chủ chặn mọi chức năng (403 totp_required), chỉ còn bước cài 2FA.
+  if (me.totp_required && !me.totp_enabled)
+    return <TotpGate me={me} token={token} onDone={() => adm('/auth/me', '').then(setMe).catch(() => logout())} onLogout={logout} />;
 
   const can: Can = (...p) => p.some((x) => me.permissions.includes(x));
   const tabs = RESOURCES.filter((r) => can(...(TAB_PERMS[r.key] || [])));
@@ -397,7 +403,25 @@ function ProfileForm({ me, token, onSaved, onAuthError, pwOpen, onTogglePw }: { 
   );
 }
 
-type Me = { email: string; full_name: string; role: string; role_name: string; permissions: string[]; phone?: string; position?: string; created_at?: string | null; totp_enabled?: boolean; totp_backup_left?: number; idle_minutes?: number; weak_password?: boolean };
+type Me = { email: string; full_name: string; role: string; role_name: string; permissions: string[]; phone?: string; position?: string; created_at?: string | null; totp_enabled?: boolean; totp_backup_left?: number; totp_required?: boolean; idle_minutes?: number; weak_password?: boolean };
+
+/** Màn hình duy nhất của tài khoản bắt buộc 2FA chưa bật. Giữ đến khi người dùng bấm "Đã lưu xong" mã dự phòng. */
+function TotpGate({ me, token, onDone, onLogout }: { me: Me; token: string; onDone: () => void; onLogout: () => void }) {
+  return (
+    <div className="wrap page adm-root adm-gate">
+      <main className="adm-main adm-gate-in">
+        <h1 className="serif">Bật xác thực hai lớp để tiếp tục</h1>
+        <p>
+          Tài khoản <b>{me.email}</b> ({me.role_name}) có quyền quản trị nhạy cảm như quản lý người dùng, vai trò, sao lưu
+          hoặc email, nên phải bật xác thực hai lớp trước khi dùng trang quản trị. Bạn cần một ứng dụng xác thực trên điện
+          thoại, ví dụ Google Authenticator hoặc Microsoft Authenticator.
+        </p>
+        <TwoFactor enabled={false} backupLeft={0} token={token} required onChanged={() => {}} onFinished={onDone} onAuthError={onLogout} />
+        <button type="button" className="btn ghost" onClick={onLogout}>Đăng xuất</button>
+      </main>
+    </div>
+  );
+}
 
 function AccountPage({ me, token, onSaved, onAuthError }: { me: Me; token: string; onSaved: (p: any) => void; onAuthError: () => void }) {
   const [pwOpen, setPwOpen] = useState(!!me.weak_password); // mật khẩu chưa đạt chính sách: mở sẵn ô đổi mật khẩu
@@ -420,7 +444,7 @@ function AccountPage({ me, token, onSaved, onAuthError }: { me: Me; token: strin
       <div className="acc-cols">
         <ProfileForm me={me} token={token} onSaved={onSaved} onAuthError={onAuthError} pwOpen={pwOpen} onTogglePw={() => setPwOpen(!pwOpen)} />
         {pwOpen && <div id="acc-pw"><ChangePassword token={token} onAuthError={onAuthError} onDone={refresh} /></div>}
-        <TwoFactor enabled={!!me.totp_enabled} backupLeft={me.totp_backup_left || 0} token={token} onAuthError={onAuthError}
+        <TwoFactor enabled={!!me.totp_enabled} backupLeft={me.totp_backup_left || 0} token={token} onAuthError={onAuthError} required={!!me.totp_required}
           onChanged={refresh} />
         <Sessions token={token} idleMinutes={me.idle_minutes || 60} onAuthError={onAuthError} />
       </div>

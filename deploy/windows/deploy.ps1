@@ -58,6 +58,9 @@ SESSION_IDLE_MINUTES=60
 # Số lần tải tệp lên tối đa của mỗi tài khoản trong 15 phút (mặc định 30). Mỗi ảnh chèn vào bài, kể cả ảnh trong tệp
 # Word nhập vào, tính là một lần: tăng lên nếu biên tập viên hay đưa bài nhiều ảnh.
 UPLOAD_LIMIT=30
+# Tài khoản có quyền nhạy cảm (quản lý người dùng, vai trò, sao lưu, email) phải bật xác thực hai lớp mới dùng được
+# trang quản trị. false = không bắt buộc (không khuyến nghị).
+REQUIRE_2FA=true
 
 WEB_PORT=3000
 BACKEND_PORT=8000
@@ -188,6 +191,7 @@ $backendEnv = [ordered]@{
     ALLOW_REGISTER   = Get-Cfg 'ALLOW_REGISTER' 'false'
     SESSION_IDLE_MINUTES = Get-Cfg 'SESSION_IDLE_MINUTES' '60'
     UPLOAD_LIMIT     = Get-Cfg 'UPLOAD_LIMIT' '30'
+    REQUIRE_2FA      = Get-Cfg 'REQUIRE_2FA' 'true'
     FORWARDED_HOPS   = Get-Cfg 'FORWARDED_HOPS' '0'
     SMTP_HOST        = Get-Cfg 'SMTP_HOST'
     SMTP_PORT        = Get-Cfg 'SMTP_PORT' '587'

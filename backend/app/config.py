@@ -11,6 +11,9 @@ class Settings(BaseSettings):
     jwt_hours: int = 12  # thời hạn tối đa của một phiên đăng nhập, dù vẫn hoạt động
     # Phiên không có request nào trong chừng này phút thì hết hạn (trang quản trị tự giữ phiên khi người dùng còn thao tác).
     session_idle_minutes: int = 60
+    # Tài khoản có quyền nhạy cảm (người dùng, vai trò, sao lưu, email; xem permissions.SENSITIVE) phải bật xác thực hai lớp
+    # mới dùng được các chức năng quản trị. false = không bắt buộc (không khuyến nghị).
+    require_2fa: bool = True
     admin_email: str = "admin@example.com"
     admin_password: str = "admin12345"
     media_dir: str = "/data/media"
