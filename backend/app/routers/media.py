@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from ..db import get_db
 from ..models import BANNER_POSITIONS, Banner, Issue, Setting, User
-from ..security import require
+from ..security import count_upload, require
 from ..services import audit, scanner
 
 router = APIRouter()
@@ -53,6 +53,7 @@ ALLOWED = {".jpg", ".jpeg", ".png", ".webp", ".pdf", ".doc", ".docx", ".xls", ".
 @router.post("/upload")
 async def upload(file: UploadFile, request: Request, kind: str = "", user: User = Depends(require(*UPLOAD))):
     """kind: "" = kho chung (bìa số, ảnh bài...), "logo", "banner" = kho riêng của từng loại ảnh giao diện."""
+    count_upload(user)
     ext = os.path.splitext(file.filename or "")[1].lower()
     if ext not in ALLOWED:
         raise HTTPException(415, f"Định dạng không được phép: {ext or '?'}")

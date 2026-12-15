@@ -55,6 +55,9 @@ SEED_DEMO=false
 ALLOW_REGISTER=false
 # Phiên đăng nhập quản trị hết hạn sau chừng này phút không thao tác (mặc định 60)
 SESSION_IDLE_MINUTES=60
+# Số lần tải tệp lên tối đa của mỗi tài khoản trong 15 phút (mặc định 30). Mỗi ảnh chèn vào bài, kể cả ảnh trong tệp
+# Word nhập vào, tính là một lần: tăng lên nếu biên tập viên hay đưa bài nhiều ảnh.
+UPLOAD_LIMIT=30
 
 WEB_PORT=3000
 BACKEND_PORT=8000
@@ -184,6 +187,7 @@ $backendEnv = [ordered]@{
     SEED_DEMO        = Get-Cfg 'SEED_DEMO' 'false'
     ALLOW_REGISTER   = Get-Cfg 'ALLOW_REGISTER' 'false'
     SESSION_IDLE_MINUTES = Get-Cfg 'SESSION_IDLE_MINUTES' '60'
+    UPLOAD_LIMIT     = Get-Cfg 'UPLOAD_LIMIT' '30'
     FORWARDED_HOPS   = Get-Cfg 'FORWARDED_HOPS' '0'
     SMTP_HOST        = Get-Cfg 'SMTP_HOST'
     SMTP_PORT        = Get-Cfg 'SMTP_PORT' '587'

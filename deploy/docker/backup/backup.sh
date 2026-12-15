@@ -3,6 +3,8 @@
 #   -> /backups/dacsan-YYYYmmdd-HHMMSS.tar.gz (gồm db.dump, media/, private/)
 # Chạy mỗi tuần một lần vào ngày BACKUP_DAY (1 = thứ Hai … 7 = Chủ nhật) lúc BACKUP_AT (giờ theo TZ).
 # Máy tắt đúng giờ hẹn thì chạy bù khi bật lại; chạy lỗi thì thử lại sau 1 giờ.
+# Mỗi bản sao lưu được kiểm tra ngay sau khi tạo: nạp thử db.dump vào một database tạm (rồi xóa) và đọc lại toàn bộ
+# tệp nén. Không qua kiểm tra thì coi là sao lưu lỗi: tệp bị xóa, không dọn bản cũ.
 # Sau mỗi lần sao lưu thành công, xóa các bản sao lưu cũ hơn BACKUP_KEEP_DAYS ngày (mặc định 60).
 # Trang quản trị (Hệ thống > Sao lưu) ghi tệp /backups/.request để yêu cầu sao lưu ngay.
 # Trạng thái lần chạy gần nhất: /backups/status.json. Hướng dẫn khôi phục: docs/SAO-LUU.md
@@ -18,6 +20,7 @@ QUEUE_SECONDS=600
 DB=${POSTGRES_DB:-dacsan}
 DB_NEW="${DB}_restore"   # database tạm để nạp bản sao lưu
 DB_OLD="${DB}_old"       # database đang chạy, đổi tên ra trong lúc chuyển
+DB_VERIFY="${DB}_verify" # database tạm để nạp thử mỗi bản sao lưu vừa tạo
 export PGPASSWORD="${POSTGRES_PASSWORD:-}"
 export PGHOST="${PGHOST:-db}"
 export PGUSER="${POSTGRES_USER:-dacsan}"
@@ -51,6 +54,21 @@ prune() {
   done
 }
 
+# Nạp thử bản dump vào database tạm rồi xóa đi: bản sao lưu phải khôi phục được, không chỉ "tạo được tệp".
+verify_dump() { # file
+  dropdb --if-exists --force "$DB_VERIFY" && createdb -T template0 "$DB_VERIFY" &&
+    pg_restore -d "$DB_VERIFY" --no-owner --exit-on-error "$1" &&
+    [ "$(psql -d "$DB_VERIFY" -qtA -c "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'")" -gt 0 ]
+  ok=$?
+  dropdb --if-exists --force "$DB_VERIFY" || echo "[backup] chưa xóa được database $DB_VERIFY"
+  return $ok
+}
+
+# Đọc lại toàn bộ tệp nén (gzip kiểm tra CRC) và xác nhận có đủ db.dump, media/, private/.
+verify_archive() { # file list
+  tar -tzf "$1" > "$2" && grep -qx 'db.dump' "$2" && grep -qx 'media/' "$2" && grep -qx 'private/' "$2"
+}
+
 run() { # [noprune]. Trong lúc có tệp .running, website hiện trang "đang bảo trì".
   date +%s > "$OUT/.running"
   make_backup "$@"
@@ -70,8 +88,18 @@ make_backup() { # [noprune]: không dọn bản cũ (khi khôi phục, bản đa
     rm -rf "$work"
     return 1
   fi
+  if ! verify_dump "$work/db.dump" 2>"$work/err"; then
+    status false "" 0 "Bản sao lưu cơ sở dữ liệu không nạp lại được: $(cat "$work/err")"
+    rm -rf "$work"
+    return 1
+  fi
   if ! tar -czf "$OUT/.$name" -C "$work" db.dump -C /data media private 2>"$work/err"; then
     status false "" 0 "Nén tệp lỗi: $(cat "$work/err")"
+    rm -rf "$work" "$OUT/.$name"
+    return 1
+  fi
+  if ! verify_archive "$OUT/.$name" "$work/list" 2>"$work/err"; then
+    status false "" 0 "Tệp sao lưu vừa tạo đọc lại bị lỗi: $(cat "$work/err")"
     rm -rf "$work" "$OUT/.$name"
     return 1
   fi
@@ -84,7 +112,7 @@ make_backup() { # [noprune]: không dọn bản cũ (khi khôi phục, bản đa
   size=$(wc -c < "$OUT/$name" | tr -d ' ')
   [ "${1:-}" = noprune ] || prune
   LAST_NAME=$name
-  status true "$name" "$size" "Sao lưu thành công"
+  status true "$name" "$size" "Sao lưu thành công, đã nạp thử cơ sở dữ liệu và đọc lại tệp nén"
   echo "[backup] xong $name ($size byte)"
 }
 
@@ -155,8 +183,12 @@ restore() { # dùng R_ID, R_FILE
     { rfail "Nạp cơ sở dữ liệu lỗi, dữ liệu đang chạy giữ nguyên: $(cat "$rerr")"; return 1; }
 
   # Chép tệp TRƯỚC khi đổi database: lỗi ở đây thì database vẫn nguyên. Chỉ thêm/ghi đè, không xóa tệp mới hơn.
+  # Sau đó trả quyền sở hữu về chủ của thư mục gốc volume: backend chạy bằng user thường phải ghi được vào các tệp và
+  # thư mục vừa chép, kể cả khi bản sao lưu được tạo lúc backend còn chạy bằng root.
   rstatus running "Chép ảnh, PDF và bản thảo"
-  { cp -a "$rdir/media/." /data/media/ && cp -a "$rdir/private/." /data/private/; } 2>"$rerr" ||
+  { mo=$(stat -c %u:%g /data/media) && po=$(stat -c %u:%g /data/private) &&
+    cp -a "$rdir/media/." /data/media/ && cp -a "$rdir/private/." /data/private/ &&
+    chown -R "$mo" /data/media && chown -R "$po" /data/private; } 2>"$rerr" ||
     { rfail "Chép tệp lỗi, cơ sở dữ liệu giữ nguyên: $(cat "$rerr")"; return 1; }
 
   rstatus swapping "Chuyển sang dữ liệu đã khôi phục"

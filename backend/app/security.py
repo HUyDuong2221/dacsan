@@ -276,6 +276,16 @@ forgot_limiter = Limiter(5, 3600, "Bạn đã yêu cầu đặt lại mật kh�
 register_limiter = Limiter(5, 3600, "Bạn đã đăng ký nhiều lần, vui lòng thử lại sau")
 subscribe_limiter = Limiter(10, 3600, "Bạn đã đăng ký nhận tin nhiều lần, vui lòng thử lại sau")
 restore_limiter = Limiter(5, 900, "Nhập sai mật khẩu quá nhiều lần, thử lại sau 15 phút")  # xác nhận khôi phục dữ liệu
+# theo tài khoản, chung cho mọi chỗ tải tệp lên trong trang quản trị (UPLOAD_LIMIT lần / 15 phút)
+upload_limiter = Limiter(max(1, settings.upload_limit), 900,
+                         "Bạn đã tải lên quá nhiều tệp trong 15 phút, vui lòng chờ ít phút rồi thử lại")
+
+
+def count_upload(user: User) -> None:
+    """Gọi ở đầu mỗi endpoint nhận tệp của trang quản trị: quá giới hạn thì trả 429, không nhận tệp."""
+    key = f"user:{user.id}"
+    upload_limiter.check(key)
+    upload_limiter.record(key)
 
 
 def _internal(host: str) -> bool:
