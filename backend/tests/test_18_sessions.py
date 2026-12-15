@@ -95,7 +95,7 @@ def test_list_sessions_and_logout_others(client, auth):
     _, h1 = _login(client, "ss7@t.vn", "phien-pass-1")
     _, h2 = _login(client, "ss7@t.vn", "phien-pass-1")
     rows = client.get(f"{A}/auth/sessions", headers=h1).json()
-    assert len(rows) == 2 and [r["current"] for r in rows].count(True) == 1
+    assert len(rows) == 2 and [r["current"] for r in rows] == [True, False]  # phiên đang dùng đứng đầu
     assert all("id" not in r for r in rows)
     assert client.post(f"{A}/auth/logout-others", headers=h1).json() == {"ended": 1}
     assert _me(client, h1) == 200 and _me(client, h2) == 401

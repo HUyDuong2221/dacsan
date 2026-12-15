@@ -86,6 +86,7 @@ export default function AuthScreen({ onLogin, notice, initialEmail = '' }: { onL
           {mode !== 'forgot' && !otpStep && (
             <label>Mật khẩu{mode === 'register' && <small className="muted">{PASSWORD_HINT}</small>}
               <input className="input" type="password" required minLength={mode === 'register' ? 8 : undefined} value={pw} onChange={(e) => setPw(e.target.value)}
+                autoFocus={!!initialEmail} /* đăng nhập lại khi hết phiên: email đã điền sẵn */
                 autoComplete={mode === 'register' ? 'new-password' : 'current-password'} />
             </label>
           )}

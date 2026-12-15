@@ -92,8 +92,9 @@ def sessions(request: Request, user: User = Depends(current_user), db: Session =
     db.commit()
     cur = _session_id(request)
     rows = db.scalars(select(UserSession).where(UserSession.user_id == user.id).order_by(UserSession.last_seen.desc()))
-    return [{"current": r.id == cur, "created_at": _iso(r.created_at), "last_seen": _iso(r.last_seen), "ip": r.ip,
-             "user_agent": r.user_agent} for r in rows]
+    out = [{"current": r.id == cur, "created_at": _iso(r.created_at), "last_seen": _iso(r.last_seen), "ip": r.ip,
+            "user_agent": r.user_agent} for r in rows]
+    return sorted(out, key=lambda r: not r["current"])  # phiên đang dùng lên đầu, còn lại mới hoạt động trước
 
 
 def _iso(d: datetime) -> str:
