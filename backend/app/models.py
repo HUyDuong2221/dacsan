@@ -292,6 +292,8 @@ class Page(Stamped, Base):
     slug: Mapped[str] = mapped_column(String(120), unique=True, index=True)
     title: Mapped[str] = mapped_column(String(300))
     content: Mapped[str | None] = mapped_column(Text, nullable=True)  # HTML từ CKEditor 5
+    # tệp đính kèm (Word, PDF...) để người đọc tải về, ví dụ bản thể lệ gửi bài; PDF được hiện luôn trên trang
+    attachment_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     published: Mapped[bool] = mapped_column(Boolean, default=True)
 

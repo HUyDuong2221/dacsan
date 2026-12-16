@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { fmtDate, getOrNull } from '@/lib/api';
+import PdfReader from '@/components/reader/PdfReader';
 import '@/components/site/listing.css';
 
 type Props = { params: { slug: string } };
@@ -16,9 +17,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: p ? p.title : 'Không tìm thấy' };
 }
 
+// Nhãn nút tải theo đuôi tệp đính kèm
+const FILE_KIND: Record<string, string> = { pdf: 'bản PDF', doc: 'bản Word', docx: 'bản Word' };
+
 export default async function StaticPage({ params }: Props) {
   const p = await load(params.slug);
   if (!p) notFound();
+  const file: string | null = p.attachment_url || null;
+  const ext = file ? (file.split(/[?#]/)[0].match(/\.(\w+)$/)?.[1] || '').toLowerCase() : '';
+  // PDF trong kho /media thì hiện luôn trên trang; pdf.js chỉ đọc được tệp cùng nguồn (CSP connect-src)
+  const inlinePdf = !!file && ext === 'pdf' && file.startsWith('/media/');
   return (
     <div className="wrap page lst">
       <article className="news-detail">
@@ -27,6 +35,18 @@ export default async function StaticPage({ params }: Props) {
         {p.updated_at && <div className="meta"><span>Cập nhật {fmtDate(p.updated_at)}</span></div>}
         {/* HTML do quản trị viên / biên tập viên soạn bằng CKEditor trong trang quản trị */}
         <div className="news-body" dangerouslySetInnerHTML={{ __html: p.content }} />
+        {file && (
+          <>
+            <div className="news-acts">
+              <a className="p" href={file} download={ext ? `${p.slug}.${ext}` : true}>Tải về {FILE_KIND[ext] || 'tệp đính kèm'}</a>
+            </div>
+            {inlinePdf && (
+              <div className="page-pdf">
+                <PdfReader embed src={file} title={p.title} meta="Tệp đính kèm" />
+              </div>
+            )}
+          </>
+        )}
       </article>
     </div>
   );

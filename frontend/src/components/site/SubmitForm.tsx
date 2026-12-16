@@ -74,7 +74,10 @@ export default function SubmitForm({ fields }: { fields: string[] }) {
       </div>
       <label className="full" style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
         <input type="checkbox" name="consent" required style={{ width: 20, height: 20, marginTop: 2 }} />
-        <span>Tôi cam kết bài viết là sản phẩm của tác giả, không vi phạm bản quyền và chưa đăng ở nơi khác. Tôi đã đọc <Link href="/docs">thể lệ gửi bài</Link>.</span>
+        <span>Tôi cam kết bài viết là sản phẩm của tác giả, không vi phạm bản quyền và chưa đăng ở nơi khác. Tôi đã đọc{' '}
+          {/* mở tab mới: đi khỏi trang này sẽ mất nội dung đã điền và tệp đã chọn */}
+          <Link href="/trang/the-le-gui-bai" target="_blank" rel="noopener">thể lệ gửi bài</Link>.
+        </span>
       </label>
       {err && <div className="err full">{err}</div>}
       <div className="full row">

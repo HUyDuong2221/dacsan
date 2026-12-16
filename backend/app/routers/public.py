@@ -311,7 +311,7 @@ def search(
     issue: str | None = None,
     field: str | None = None,
     author: str = Query("", max_length=100),
-    year: int | None = None,
+    year: int | None = Query(None, ge=1, le=9999),  # số ngoài khoảng: 422 thay vì lỗi tràn số ở DB
     db: Session = Depends(get_db),
 ):
     """Tìm bài theo từ khóa (tiêu đề, tác giả, lời dẫn, toàn văn) và/hoặc lọc theo số, chuyên mục, tác giả, năm."""
@@ -411,7 +411,7 @@ def page_detail(slug: str, db: Session = Depends(get_db)):
     p = db.scalars(select(Page).where(Page.slug == slug, Page.published.is_(True))).first()
     if not p:
         raise HTTPException(404, "Không tìm thấy trang")
-    return {"slug": p.slug, "title": p.title, "content": p.content or "",
+    return {"slug": p.slug, "title": p.title, "content": p.content or "", "attachment_url": p.attachment_url,
             "updated_at": p.updated_at.isoformat() if p.updated_at else None}
 
 
