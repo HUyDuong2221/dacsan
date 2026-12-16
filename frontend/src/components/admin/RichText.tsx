@@ -15,7 +15,7 @@ import { BODY_IMAGE_HINT } from './imageHints';
 // CKEditor 5 (bản miễn phí, giấy phép GPL). Nạp động ở phía trình duyệt, xem ResourceManager.
 // Dữ liệu là HTML (editor.getData()). Ảnh tải lên kho chung /media qua API admin /upload.
 
-function uploadPlugin(token: string) {
+function uploadPlugin() {
   return function UploadAdapter(editor: any) {
     editor.plugins.get('FileRepository').createUploadAdapter = (loader: any) => ({
       async upload() {
@@ -34,7 +34,7 @@ function uploadPlugin(token: string) {
 
 const IMG_EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
 
-async function uploadImage(token: string, blob: Blob, ext: string): Promise<string> {
+async function uploadImage(blob: Blob, ext: string): Promise<string> {
   const fd = new FormData();
   fd.append('file', new File([blob], `word.${ext}`, { type: blob.type }));
   const r = await fetch('/api/v1/admin/upload', { method: 'POST', headers: { 'X-Requested-With': 'dacsan' }, body: fd });
@@ -44,7 +44,7 @@ async function uploadImage(token: string, blob: Blob, ext: string): Promise<stri
 }
 
 // .docx -> HTML (mammoth, chạy ngay trong trình duyệt); ảnh nhúng trong tệp được tải lên /media.
-async function docxToHtml(file: File, token: string): Promise<string> {
+async function docxToHtml(file: File): Promise<string> {
   const mammoth: any = await import('mammoth/mammoth.browser');
   const res = await mammoth.convertToHtml(
     { arrayBuffer: await file.arrayBuffer() },
@@ -53,14 +53,14 @@ async function docxToHtml(file: File, token: string): Promise<string> {
         const ext = IMG_EXT[img.contentType];
         if (!ext) return { src: '' }; // định dạng ảnh không hỗ trợ (emf, wmf, gif...): bỏ qua
         const bytes = Uint8Array.from(atob(await img.read('base64')), (c) => c.charCodeAt(0));
-        return { src: await uploadImage(token, new Blob([bytes], { type: img.contentType }), ext) };
+        return { src: await uploadImage(new Blob([bytes], { type: img.contentType }), ext) };
       }),
     },
   );
   return String(res.value).replace(/<img[^>]*src=""[^>]*>/g, '');
 }
 
-export default function RichText({ value, onChange, token }: { value: string; onChange: (html: string) => void; token: string }) {
+export default function RichText({ value, onChange }: { value: string; onChange: (html: string) => void }) {
   const editorRef = useRef<any>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -73,7 +73,7 @@ export default function RichText({ value, onChange, token }: { value: string; on
     if (!editor) return;
     setBusy(true);
     try {
-      const html = await docxToHtml(file, token);
+      const html = await docxToHtml(file);
       if (!html.trim()) throw new Error('Tệp không có nội dung văn bản');
       editor.model.change((writer: any) => {
         const fragment = editor.data.toModel(editor.data.processor.toView(html));
@@ -98,7 +98,7 @@ export default function RichText({ value, onChange, token }: { value: string; on
       Undo, SourceEditing, PasteFromOffice, Autoformat,
       Image, ImageToolbar, ImageCaption, ImageStyle, ImageResize, ImageTextAlternative, ImageUpload, ImageInsert, FileRepository,
     ],
-    extraPlugins: [uploadPlugin(token)],
+    extraPlugins: [uploadPlugin()],
     toolbar: {
       items: [
         'undo', 'redo', '|', 'heading', '|', 'fontFamily', 'fontSize', 'fontColor', 'fontBackgroundColor', '|',
@@ -129,7 +129,7 @@ export default function RichText({ value, onChange, token }: { value: string; on
     },
     table: { contentToolbar: ['tableColumn', 'tableRow', 'mergeTableCells', 'tableProperties', 'tableCellProperties'] },
     link: { defaultProtocol: 'https://', addTargetToExternalLinks: true },
-  }), [token]);
+  }), []);
 
   return (
     <div className="rte">

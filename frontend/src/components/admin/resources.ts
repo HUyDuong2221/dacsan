@@ -91,8 +91,9 @@ export const RESOURCES: ResourceDef[] = [
     { key: 'published', label: 'Hiển thị', type: 'bool', list: true, def: true }] },
   { key: 'pages', title: 'Trang nội dung', addLabel: 'Thêm trang', editLabel: 'Sửa trang', hideId: true, fields: [
     { key: 'title', label: 'Tiêu đề', required: true, list: true, full: true },
-    { key: 'slug', label: 'Đường dẫn', list: true, hint: 'Trang hiện tại /trang/<đường dẫn>, ví dụ gioi-thieu. Để trống thì tự tạo từ tiêu đề. Đổi đường dẫn thì nhớ sửa lại Menu điều hướng.' },
+    { key: 'slug', label: 'Đường dẫn', list: true, hint: 'Trang hiện tại /trang/<đường dẫn>, ví dụ gioi-thieu. Để trống thì tự tạo từ tiêu đề. Đổi đường dẫn thì nhớ sửa lại Menu điều hướng. Giữ nguyên the-le-gui-bai: form Gửi bài liên kết tới trang này.' },
     { key: 'content', label: 'Nội dung', type: 'richtext', hint: 'Dùng nút “Nhập từ Word” để đưa nội dung tệp .docx vào ô này. Hỏi đáp: mỗi câu hỏi là một Đề mục.' },
+    { key: 'attachment_url', label: 'Tệp đính kèm (Word, PDF)', type: 'file', accept: '.pdf,.doc,.docx', full: true, hint: 'Người đọc tải tệp này về từ trang; tệp PDF còn được hiện luôn trên trang. Ví dụ: bản thể lệ gửi bài.' },
     { key: 'sort_order', label: 'Thứ tự', type: 'number', list: true, hint: 'Thứ tự trong cột “Thông tin” ở chân trang.' },
     { key: 'published', label: 'Hiển thị', type: 'bool', list: true, def: true }] },
   { key: 'fields', title: 'Chuyên mục', fields: [
@@ -101,7 +102,7 @@ export const RESOURCES: ResourceDef[] = [
     { key: 'title', label: 'Tiêu đề', required: true, list: true, full: true }, { key: 'kind', label: 'Loại hoạt động', list: true, optionsFrom: { resource: 'activity-types', labelKey: 'name', valueKey: 'name' }, hint: 'Quản lý danh sách ở mục “Loại hoạt động”.' },
     { key: 'event_date', label: 'Ngày', type: 'date', list: true }, { key: 'url', label: 'Liên kết' },
     { key: 'content', label: 'Nội dung', type: 'richtext', hint: 'Dùng nút “Nhập từ Word” để đưa nội dung tệp .docx vào ô này.' },
-    { key: 'attachment_url', label: 'Tệp đính kèm (Word, PDF, Excel)', type: 'file', hint: 'Tải .doc, .docx, .pdf, .xls, .xlsx để người đọc tải về.' },
+    { key: 'attachment_url', label: 'Tệp đính kèm (Word, PDF, Excel)', type: 'file', accept: '.pdf,.doc,.docx,.xls,.xlsx', hint: 'Tải .doc, .docx, .pdf, .xls, .xlsx để người đọc tải về.' },
     { key: 'published', label: 'Hiển thị', type: 'bool', list: true }] },
   { key: 'activity-types', title: 'Loại hoạt động', addLabel: 'Thêm loại hoạt động', editLabel: 'Sửa loại hoạt động', fields: [
     { key: 'name', label: 'Tên loại', required: true, list: true }, { key: 'sort_order', label: 'Thứ tự', type: 'number', list: true }] },

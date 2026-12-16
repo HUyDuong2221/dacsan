@@ -51,8 +51,11 @@ def test_alembic_migrations_on_existing_db(tmp_path):
     assert "toc_entry_id" in {col["name"] for col in insp.get_columns("submissions")}
     assert any(fk["referred_table"] == "toc_entries" for fk in insp.get_foreign_keys("submissions"))
     with eng.connect() as c:
-        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0017_user_sessions"
-        assert c.execute(text("SELECT count(*) FROM pages")).scalar() == 3  # 3 trang khung
+        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0018_page_attachment"
+        # 3 trang khung (0004) và trang "Thể lệ gửi bài" mà form gửi bài liên kết tới (0018)
+        assert c.execute(text("SELECT count(*) FROM pages")).scalar() == 4
+        assert tuple(c.execute(text("SELECT title, published, attachment_url FROM pages WHERE slug='the-le-gui-bai'")).one()) == (
+            "Thể lệ gửi bài", 1, None)
         assert [tuple(r) for r in c.execute(text("SELECT image_url, link, alt, position FROM banners"))] == [
             ("/media/banner/cu.jpg", "/issues", "Banner cũ", "top")]
         assert {r[0] for r in c.execute(text("SELECT key FROM settings"))} == {"issn"}  # khóa banner cũ đã gỡ

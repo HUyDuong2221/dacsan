@@ -96,8 +96,26 @@ def sanitize_fields(*fields: str):
     return prepare
 
 
-prepare_activity = sanitize_fields("content")
-prepare_page = sanitize_fields("content")
+def check_link(data: dict, field: str, label: str) -> None:
+    """Liên kết nhập tay (hiện ra thành href ở trang công khai) chỉ được là đường dẫn trong site ("/...") hoặc
+    http(s)://, để không lưu được javascript:... (CSP còn 'unsafe-inline' nên không chặn kiểu này). Rỗng = None."""
+    if field not in data:
+        return
+    link = (data.get(field) or "").strip()
+    if link and not (link.startswith("/") and not link.startswith("//") or link.startswith(("http://", "https://"))):
+        raise HTTPException(422, f"{label} phải bắt đầu bằng / hoặc http(s)://")
+    data[field] = link or None
+
+
+def prepare_activity(data: dict, existing: Activity | None) -> None:
+    sanitize_fields("content")(data, existing)
+    check_link(data, "url", "Liên kết nguồn")
+    check_link(data, "attachment_url", "Tệp đính kèm")
+
+
+def prepare_page(data: dict, existing: Page | None) -> None:
+    sanitize_fields("content")(data, existing)
+    check_link(data, "attachment_url", "Tệp đính kèm")
 
 
 def prepare_post(data: dict, existing: Post | None) -> None:
@@ -166,11 +184,7 @@ def prepare_banner(data: dict, existing: Banner | None) -> None:
     pos = data.get("position")
     if pos is not None and pos not in BANNER_POSITIONS:
         raise HTTPException(422, "Vị trí banner không hợp lệ")
-    if "link" in data:
-        link = (data.get("link") or "").strip()
-        if link and not (link.startswith("/") and not link.startswith("//") or link.startswith(("http://", "https://"))):
-            raise HTTPException(422, "Liên kết phải bắt đầu bằng / hoặc http(s)://")
-        data["link"] = link or None
+    check_link(data, "link", "Liên kết")
     if "image_url" in data and not (data.get("image_url") or "").strip():
         raise HTTPException(422, "Vui lòng chọn ảnh banner")
 

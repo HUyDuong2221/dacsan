@@ -9,6 +9,7 @@ export type FieldDef = {
   label: string;
   type?: 'text' | 'textarea' | 'number' | 'bool' | 'date' | 'select' | 'file' | 'image' | 'password' | 'richtext';
   uploadKind?: string; // type 'image': tải vào kho ảnh riêng (/media/<kind>/), ví dụ 'banner'
+  accept?: string; // type 'file': loại tệp được chọn (thuộc tính accept của input), ví dụ '.pdf,.doc,.docx'
   options?: { value: string; label: string }[];
   optionsFrom?: { resource: string; labelKey: string; valueKey?: string };
   list?: boolean;
@@ -173,7 +174,7 @@ export default function ResourceManager({ res, token, onAuthError, rowExtra, for
             <FieldWrap key={f.key} rich={f.type === 'richtext'} className={f.full || f.type === 'textarea' || f.type === 'richtext' ? 'full' : ''}>
               <span>{f.label}{f.required && ' *'}</span>
               {f.type === 'richtext' ? (
-                <RichText key={`${edit.id ?? 'new'}-${rv}`} token={token} value={edit[f.key] ?? ''} onChange={(html) => setEdit((x: any) => ({ ...x, [f.key]: html }))} />
+                <RichText key={`${edit.id ?? 'new'}-${rv}`} value={edit[f.key] ?? ''} onChange={(html) => setEdit((x: any) => ({ ...x, [f.key]: html }))} />
               ) : f.type === 'textarea' ? (
                 <textarea className="input" rows={f.key === 'body' ? 18 : 4} value={edit[f.key] ?? ''} onChange={(e) => setEdit({ ...edit, [f.key]: e.target.value })} />
               ) : f.type === 'bool' ? (
@@ -196,7 +197,7 @@ export default function ResourceManager({ res, token, onAuthError, rowExtra, for
                 </div>
               ) : f.type === 'file' ? (
                 <div className="rm-file">
-                  <input key={edit.id ?? 'new'} type="file" aria-label={`Tải tệp: ${f.label}`} onChange={(e) => e.target.files?.[0] && upload(f.key, e.target.files[0])} />
+                  <input key={edit.id ?? 'new'} type="file" accept={f.accept} aria-label={`Tải tệp: ${f.label}`} onChange={(e) => e.target.files?.[0] && upload(f.key, e.target.files[0])} />
                   {edit[f.key] && (
                     <div className="rm-file-cur">
                       <span>Đang dùng: <a href={edit[f.key]} target="_blank" rel="noopener noreferrer">{String(edit[f.key]).split('/').pop()}</a></span>
