@@ -289,8 +289,8 @@ track_limiter = Limiter(20, 900, "Tra cứu quá nhiều lần, vui lòng thử 
 forgot_limiter = Limiter(5, 3600, "Bạn đã yêu cầu đặt lại mật khẩu nhiều lần, vui lòng thử lại sau")
 register_limiter = Limiter(5, 3600, "Bạn đã đăng ký nhiều lần, vui lòng thử lại sau")
 subscribe_limiter = Limiter(10, 3600, "Bạn đã đăng ký nhận tin nhiều lần, vui lòng thử lại sau")
-search_limiter = Limiter(60, 60, "Bạn tìm kiếm quá nhiều lần, vui lòng thử lại sau ít phút")
-chat_limiter = Limiter(30, 300, "Bạn hỏi quá nhiều lần, vui lòng thử lại sau ít phút")
+search_limiter = Limiter(max(1, settings.search_rate_limit), 60, "Bạn tìm kiếm quá nhiều lần, vui lòng thử lại sau ít phút")
+chat_limiter = Limiter(max(1, settings.chat_rate_limit), 300, "Bạn hỏi quá nhiều lần, vui lòng thử lại sau ít phút")
 restore_limiter = Limiter(5, 900, "Nhập sai mật khẩu quá nhiều lần, thử lại sau 15 phút")  # xác nhận khôi phục dữ liệu
 # theo tài khoản, chung cho mọi chỗ tải tệp lên trong trang quản trị (UPLOAD_LIMIT lần / 15 phút)
 upload_limiter = Limiter(max(1, settings.upload_limit), 900,

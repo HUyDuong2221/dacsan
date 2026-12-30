@@ -81,7 +81,7 @@ export default async function SearchPage({ searchParams }: { searchParams: SP })
           <div className="srch-sum">
             <span>
               <b>{res.total}</b> kết quả
-              {res.total > res.count && <> · hiển thị {res.count} kết quả mới nhất, hãy thu hẹp bộ lọc</>}
+              {res.total > res.count && <> · hiển thị {res.count} kết quả {q ? 'phù hợp' : 'mới'} nhất, hãy thu hẹp bộ lọc</>}
             </span>
             <span className="srch-chips">{chips.map((c) => <span key={c} className="srch-chip">{c}</span>)}</span>
           </div>

@@ -39,9 +39,9 @@ def test_chat_endpoint(client):
     ask = lambda q: client.post(f"{P}/chat", json={"question": q}).json()
     newest = client.get(f"{P}/issues").json()["issues"][0]
     r = ask(f"Bài trong số {newest['number']}")
-    assert r["link"] == f"/issues/{newest['slug']}" and {a["issue"]["slug"] for a in r["articles"]} <= {newest["slug"]}
+    assert r["link"] == f"/search?issue={newest['slug']}" and {a["issue"]["slug"] for a in r["articles"]} <= {newest["slug"]}
     r = ask("Tìm theo tác giả")
-    assert r["articles"] == [] and r["link"] == "/search"
+    assert r["articles"] == [] and r["expect"] == "author"
     assert ask("Bài trong số 999")["articles"] == []
     reset_fails()
 

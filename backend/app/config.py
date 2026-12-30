@@ -46,6 +46,8 @@ class Settings(BaseSettings):
     submission_notify_emails: str = ""
     # Trợ lý Đặc san (nút chat và API /public/chat). Mặc định tắt; bật khi bộ câu kiểm thử đã đạt.
     assistant_enabled: bool = False
+    search_rate_limit: int = 60  # số lượt tìm kiếm mỗi phút cho một địa chỉ IP
+    chat_rate_limit: int = 30  # số câu hỏi trợ lý mỗi 5 phút cho một địa chỉ IP
     backup_dir: str = "/backups"
     # Nhận email khi sao lưu lỗi hoặc quá hạn, cách nhau bằng dấu phẩy. Để trống: không gửi (xem services/backup_alert.py).
     backup_alert_emails: str = ""

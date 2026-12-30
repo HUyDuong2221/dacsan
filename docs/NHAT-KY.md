@@ -89,3 +89,18 @@ Chỉ sửa tên và tác giả; đường dẫn bài giữ nguyên nên không 
   - [x] Trên bản sao (Postgres tạm, đã xóa): đánh dấu thử cả 187 đề xuất; chạy thử không đổi gì; ghi thật đổi đúng 187
     bài; chạy lại không đổi thêm.
   - [x] Hoàn tác trên bản sao: dữ liệu trở lại đúng như ban đầu.
+
+## T5. Trợ lý tra cứu — nhánh `dot1/t5-tro-ly` (30/12/2026)
+
+- Trang Tìm kiếm và trợ lý dùng chung một hàm tìm và xếp hạng (`services/chat_search.py`), không dùng mô hình AI.
+  **Trang Tìm kiếm đổi cách khớp:** khớp nguyên từ (trước đây khớp cả một phần từ), bài phải có đủ mọi từ, gõ có dấu thì
+  phân biệt dấu, kết quả xếp theo mức phù hợp (trước đây số mới trước).
+- Trợ lý: tối đa 5 bài kèm "Xem tất cả kết quả"; lọc đúng số N và nói rõ khi số không có hoặc chưa công bố; hỏi tên rồi
+  chỉ tìm ở ô tác giả; "Thể lệ gửi bài" dẫn tới `/trang/the-le-gui-bai`; không có kết quả thì nói không tìm thấy.
+- Ngưỡng giới hạn tần suất đặt được bằng `SEARCH_RATE_LIMIT`, `CHAT_RATE_LIMIT`. Không thêm migration.
+- Kiểm tra: toàn bộ kiểm thử backend và kiểm tra kiểu đạt; xem khung chat trên stack riêng (máy tính, điện thoại giả lập).
+  - [x] Câu 1–6 đạt trong kiểm thử tự động (`tests/test_28_assistant.py`). Câu 1, 2 chạy thêm trên dữ liệu công khai
+    thật: bài cần tìm đứng đầu, không lẫn bài "Vương Hữu Lễ" hay "Tiếng Dân".
+  - [x] Bài gửi và bài chưa công bố không xuất hiện.
+  - [ ] **Câu 7–10 chờ Ban biên tập chọn** (tên tác giả có dấu, chủ đề nhiều từ, đúng tên bài, số chưa công bố).
+    Chưa đủ 10/10 nên trợ lý **giữ tắt** (`ASSISTANT_ENABLED=false`).

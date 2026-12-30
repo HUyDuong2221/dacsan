@@ -41,7 +41,7 @@ def test_subscribe_validation(client):
 
 
 def test_chat(client):
-    assert client.post(f"{P}/chat", json={"question": "Thể lệ gửi bài?"}).json()["link"] == "/gui-bai"
+    assert client.post(f"{P}/chat", json={"question": "Thể lệ gửi bài?"}).json()["link"] == "/trang/the-le-gui-bai"
     assert client.post(f"{P}/chat", json={"question": "Phạm Ngọc Linh"}).json()["articles"]
 
 
