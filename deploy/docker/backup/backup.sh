@@ -1,6 +1,7 @@
 #!/bin/sh
 # Sao lưu định kỳ Đặc san: DB (pg_dump -Fc) + media + private
-#   -> /backups/dacsan-YYYYmmdd-HHMMSS.tar.gz (gồm db.dump, media/, private/)
+#   -> /backups/dacsan-YYYYmmdd-HHMMSS.tar.gz (gồm db.dump, counts.txt = số bản ghi từng bảng, media/, private/)
+# "backup.sh once": sao lưu một lần rồi thoát, mã thoát khác 0 khi lỗi (dùng trong scripts/sao-luu-ra-ngoai.sh).
 # Chạy mỗi tuần một lần vào ngày BACKUP_DAY (1 = thứ Hai … 7 = Chủ nhật) lúc BACKUP_AT (giờ theo TZ).
 # Máy tắt đúng giờ hẹn thì chạy bù khi bật lại; chạy lỗi thì thử lại sau 1 giờ.
 # Mỗi bản sao lưu được kiểm tra ngay sau khi tạo: nạp thử db.dump vào một database tạm (rồi xóa) và đọc lại toàn bộ
@@ -16,6 +17,7 @@ DAY=${BACKUP_DAY:-7}
 AT=${BACKUP_AT:-02:00}
 KEEP_DAYS=${BACKUP_KEEP_DAYS:-60}
 RETRY_SECONDS=3600
+LOCK_WAIT=${BACKUP_LOCK_WAIT:-600}
 QUEUE_SECONDS=600
 DB=${POSTGRES_DB:-dacsan}
 DB_NEW="${DB}_restore"   # database tạm để nạp bản sao lưu
@@ -54,11 +56,21 @@ prune() {
   done
 }
 
+# Số bản ghi từng bảng, mỗi dòng "bảng số", để đối chiếu sau khi khôi phục.
+count_rows() { # database
+  tables=$(psql -d "$1" -v ON_ERROR_STOP=1 -qtA -c "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY 1") || return 1
+  for t in $tables; do
+    n=$(psql -d "$1" -v ON_ERROR_STOP=1 -qtA -c "SELECT count(*) FROM \"$t\"") || return 1
+    echo "$t $n"
+  done
+}
+
 # Nạp thử bản dump vào database tạm rồi xóa đi: bản sao lưu phải khôi phục được, không chỉ "tạo được tệp".
-verify_dump() { # file
+verify_dump() { # file counts_out
   dropdb --if-exists --force "$DB_VERIFY" && createdb -T template0 "$DB_VERIFY" &&
     pg_restore -d "$DB_VERIFY" --no-owner --exit-on-error "$1" &&
-    [ "$(psql -d "$DB_VERIFY" -qtA -c "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'")" -gt 0 ]
+    [ "$(psql -d "$DB_VERIFY" -qtA -c "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'")" -gt 0 ] &&
+    count_rows "$DB_VERIFY" > "$2"
   ok=$?
   dropdb --if-exists --force "$DB_VERIFY" || echo "[backup] chưa xóa được database $DB_VERIFY"
   return $ok
@@ -70,10 +82,17 @@ verify_archive() { # file list
 }
 
 run() { # [noprune]. Trong lúc có tệp .running, website hiện trang "đang bảo trì".
+  # khóa: "backup.sh once" gọi từ ngoài không được chạy chồng lên lượt đang chạy (chung database nạp thử)
+  waited=0
+  until mkdir "$OUT/.lock" 2>/dev/null; do
+    [ "$waited" -ge "$LOCK_WAIT" ] && { echo "[backup] đang có lượt sao lưu khác, bỏ qua"; return 1; }
+    sleep 5; waited=$((waited + 5))
+  done
   date +%s > "$OUT/.running"
   make_backup "$@"
   rc=$?
   rm -f "$OUT/.running"
+  rmdir "$OUT/.lock"
   return $rc
 }
 
@@ -88,12 +107,12 @@ make_backup() { # [noprune]: không dọn bản cũ (khi khôi phục, bản đa
     rm -rf "$work"
     return 1
   fi
-  if ! verify_dump "$work/db.dump" 2>"$work/err"; then
+  if ! verify_dump "$work/db.dump" "$work/counts.txt" 2>"$work/err"; then
     status false "" 0 "Bản sao lưu cơ sở dữ liệu không nạp lại được: $(cat "$work/err")"
     rm -rf "$work"
     return 1
   fi
-  if ! tar -czf "$OUT/.$name" -C "$work" db.dump -C /data media private 2>"$work/err"; then
+  if ! tar -czf "$OUT/.$name" -C "$work" db.dump counts.txt -C /data media private 2>"$work/err"; then
     status false "" 0 "Nén tệp lỗi: $(cat "$work/err")"
     rm -rf "$work" "$OUT/.$name"
     return 1
@@ -227,7 +246,14 @@ recover_restore() {
   fi
 }
 
-rm -rf "$OUT"/.work-* "$OUT"/.dacsan-*.tar.gz "$OUT"/.restore-work "$OUT"/.running 2>/dev/null  # dọn lần chạy dở (container bị dừng giữa chừng)
+if [ "${1:-}" = once ]; then
+  run
+  exit $?
+fi
+
+rm -rf "$OUT"/.work-* "$OUT"/.dacsan-*.tar.gz "$OUT"/.restore-work "$OUT"/.running "$OUT"/.lock 2>/dev/null  # dọn lần chạy dở (container bị dừng giữa chừng)
+# Docker khởi động lại cả máy không chờ db sẵn sàng: chờ tối đa 1 phút để lượt chạy bù không lỗi oan
+i=0; while [ $i -lt 30 ] && ! pg_isready -q -d postgres; do sleep 2; i=$((i + 1)); done
 recover_restore || true
 echo "[backup] chạy mỗi tuần vào ngày $DAY trong tuần (1=thứ Hai … 7=Chủ nhật) lúc $AT (${TZ:-UTC}), giữ $KEEP_DAYS ngày"
 retry_at=0

@@ -43,6 +43,8 @@ class Settings(BaseSettings):
     clamav_fail_open: bool = False  # máy quét lỗi/chưa sẵn sàng: false = từ chối tệp (an toàn), true = vẫn nhận
     # Sao lưu: thư mục chứa bản sao lưu do container backup tạo (volume backups)
     backup_dir: str = "/backups"
+    # Nhận email khi sao lưu lỗi hoặc quá hạn, cách nhau bằng dấu phẩy. Để trống: không gửi (xem services/backup_alert.py).
+    backup_alert_emails: str = ""
     # Chỉ compose dev đặt true: cho phép khởi động với JWT_SECRET/ADMIN_PASSWORD/mật khẩu DB mặc định.
     # KHÔNG đặt trên server: backend từ chối khởi động khi còn giá trị mặc định (xem insecure_settings()).
     allow_insecure_secrets: bool = False

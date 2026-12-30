@@ -52,7 +52,18 @@ docker run --rm -v dacsan_backups:/backups -v "$PWD":/out alpine sh -c "cp /back
 
 Bản sao lưu chứa mật khẩu đã băm của người dùng và bản thảo không công khai: chỉ lưu ở nơi có kiểm soát truy cập.
 
+### Tự động chép ra ngoài và cảnh báo
+
+`scripts/sao-luu-ra-ngoai.sh` chép bản mới nhất tới ổ đĩa ngoài hoặc máy khác qua ssh, kiểm tra mã băm, đặt quyền 600.
+Đặt cron hằng ngày trên máy chủ; cách cấu hình ghi ở đầu script. Lỗi (kể cả bản mới nhất quá 8 ngày) thì trả mã khác 0,
+ghi log và chạy `ALERT_CMD`.
+
+Đặt `BACKUP_ALERT_EMAILS` trong `.env` (cách nhau bằng dấu phẩy) để backend gửi email khi lần sao lưu gần nhất lỗi hoặc
+đã quá 8 ngày không có lượt nào. Cần đã cấu hình SMTP.
+
 ## 3. Khôi phục
+
+Diễn tập khôi phục và các lệnh từng bước: [KHOI-PHUC.md](KHOI-PHUC.md).
 
 > ⚠️ Khôi phục đưa **toàn bộ website** về thời điểm của bản sao lưu. Không lấy lại riêng được một bài lỡ xóa.
 > Bài viết, bài gửi, phản biện, đăng ký email, thống kê, nhật ký, tài khoản và mật khẩu đều quay về như cũ.

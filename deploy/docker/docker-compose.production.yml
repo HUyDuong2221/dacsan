@@ -80,6 +80,7 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-}
       SMTP_SECURITY: ${SMTP_SECURITY:-starttls}   # starttls | ssl | none
+      BACKUP_ALERT_EMAILS: ${BACKUP_ALERT_EMAILS:-}   # nhận email khi sao lưu lỗi/quá hạn; để trống: không gửi
       SITE_URL: ${SITE_URL:?Cần đặt SITE_URL trong .env}
       CLAMAV_HOST: ${CLAMAV_HOST:-clamav}
       CLAMAV_FAIL_OPEN: ${CLAMAV_FAIL_OPEN:-false}

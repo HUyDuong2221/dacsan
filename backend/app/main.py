@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select, text
 from sqlalchemy.exc import OperationalError
 
-from .services import restore
+from .services import backup_alert, restore
 from .services.audit import AuditMiddleware
 from .config import enforce_secure_settings, settings
 from .db import SessionLocal, engine
@@ -107,6 +107,7 @@ async def lifespan(app: FastAPI):
     init_db()
     stop = threading.Event()
     threading.Thread(target=watch_restore, args=(stop,), daemon=True).start()
+    threading.Thread(target=backup_alert.watch, args=(stop,), daemon=True).start()
     yield
     stop.set()
 
