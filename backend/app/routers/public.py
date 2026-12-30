@@ -51,9 +51,14 @@ def issue_card(i: Issue, counts: dict[int, int]) -> dict:
     }
 
 
+# Một cách đếm "bài công khai" cho trang chủ, thẻ số, trang chi tiết số và trang tìm kiếm: mọi dòng mục lục
+# trừ "trang đầu số" (trang chi tiết số gọi phần này là "mục", không tính là bài).
+COUNTED = TocEntry.is_front.is_(False)
+
+
 def counts(db: Session) -> dict[int, int]:
     rows = db.execute(
-        select(TocEntry.issue_id, func.count()).group_by(TocEntry.issue_id)
+        select(TocEntry.issue_id, func.count()).where(COUNTED).group_by(TocEntry.issue_id)
     ).all()
     return {r[0]: r[1] for r in rows}
 
@@ -63,10 +68,10 @@ def published_articles():
 
 
 def article_total(db: Session) -> int:
-    """Số bài của các số đã công bố, không kể trang đầu số. Dùng chung cho trang chủ và trang Đặc san."""
+    """Số bài của các số đã công bố, xem COUNTED. Dùng chung cho trang chủ và trang Đặc san."""
     return db.scalar(
         select(func.count()).select_from(TocEntry).join(Issue)
-        .where(Issue.published.is_(True), TocEntry.is_front.is_(False))
+        .where(Issue.published.is_(True), COUNTED)
     ) or 0
 
 
@@ -262,7 +267,7 @@ def issue_detail(slug: str, preview: str | None = None, db: Session = Depends(ge
         "issue": issue_card(i, counts(db)),
         "front": [article_card(a) for a in arts if a.is_front],
         "groups": groups,
-        "total": len(arts),
+        "total": sum(not a.is_front for a in arts),
         "preview": not i.published,
     }
 
@@ -351,7 +356,7 @@ def search(
         raise HTTPException(422, "Tên tác giả cần ít nhất 2 ký tự")
     if not (q or issue or field or author or year):
         raise HTTPException(422, "Nhập từ khóa hoặc chọn ít nhất một bộ lọc")
-    stmt = published_articles()
+    stmt = published_articles().where(COUNTED)
     if q:
         stmt = stmt.where(or_(like(TocEntry.title, q), like(TocEntry.author, q), like(TocEntry.lead, q), like(TocEntry.body, q)))
     if author:

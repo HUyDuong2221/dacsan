@@ -50,3 +50,42 @@ trình duyệt. Không thêm migration.
   không bị dùng gửi thư rác). Kiểm tra `FORWARDED_HOPS` trên máy chủ sau Cloudflare: nếu sai, mọi người gửi bài chung một
   địa chỉ IP và cả trang chỉ nhận 5 bài mỗi giờ.
 
+
+## T4. Rà soát tên bài, tác giả, mục lục, cách đếm — nhánh `dot1/t4-ra-soat` (30/12/2026)
+
+**Nguyên nhân tách sai (đã xác minh):** giả thuyết đúng với bộ nhập cũ `backend/app/importer.py` (đã gỡ khỏi mã, còn
+trong lịch sử git): nó cắt ở dấu " - " đầu tiên và coi vế trái là tác giả. Bộ đọc mục lục hiện tại (`services/toc.py`)
+chỉ tách khi vế trái viết IN HOA nên không lặp lại lỗi này; đã thêm kiểm thử với các ví dụ trong đặc tả để giữ như vậy.
+Không sửa bộ đọc.
+
+**Cho Ban biên tập duyệt (chưa sửa gì trên dữ liệu thật):**
+- [ra-soat-bai.csv](ra-soat-bai.csv): đủ 389 bài công khai; 253 bài có nghi vấn, 187 bài có đề xuất lấy từ mục lục trong
+  PDF của chính số đó (170 bài chỉ bổ sung tác giả, 17 bài sửa tên). Chỗ không khớp chắc chắn thì để trống đề xuất.
+  Ghi "có" vào cột duyệt cho dòng đồng ý; có thể sửa hai cột đề xuất trước khi duyệt (để trống là giữ nguyên, ghi "-" ở
+  cột tác giả đề xuất là xóa tác giả).
+- [muc-luc-so-11-nhap.csv](muc-luc-so-11-nhap.csv): 19 mục của số 11, **chưa công bố**. Tệp PDF mở được (130 trang); không
+  đọc được mục lục tự động vì mục lục nằm trên bìa, viết liền một đoạn, không có số trang. Số trang trong tệp là dò tìm
+  trong thân số, cần đối chiếu; ô trống là không tìm thấy.
+
+**Áp dụng sau khi duyệt** (cần Huy đồng ý vì ghi vào dữ liệu thật; sao lưu trước). Trong `deploy/docker/`:
+
+    docker compose cp ra-soat-bai.csv backend:/tmp/rs.csv
+    docker compose exec backend python -m app.services.ra_soat ap-dung /tmp/rs.csv                          # chạy thử
+    docker compose exec backend python -m app.services.ra_soat ap-dung /tmp/rs.csv --ghi --nhat-ky /backups/ra-soat.json
+    docker compose exec backend python -m app.services.ra_soat hoan-tac /backups/ra-soat.json --ghi         # nếu cần hoàn tác
+
+Chỉ sửa tên và tác giả; đường dẫn bài giữ nguyên nên không cần chuyển hướng. Dòng đã bị sửa sau khi xuất sẽ được bỏ qua.
+
+**Cách đếm bài (T4c):**
+- 389 và 311 đến từ hai bộ dữ liệu khác nhau: trang thật có 389 bài; 311 là dữ liệu máy phát triển. 0 và 77 bài có toàn
+  văn cũng vậy: 77 bài trên máy phát triển là chữ mẫu, trang thật chưa có toàn văn nào. Không công bố toàn văn khi chưa
+  xác nhận bản quyền.
+- Trong mã, trang chủ bỏ "trang đầu số" còn thẻ số, chi tiết số và tìm kiếm thì tính cả. Nay cả bốn nơi cùng bỏ; phần
+  "Trang đầu số" vẫn hiện ở trang chi tiết số. Trang thật hiện không có mục nào loại này nên con số không đổi.
+- Số chưa có mục lục vẫn hiện số bài theo ô "số bài in" do quản trị nhập (nếu có).
+
+- Kiểm tra: toàn bộ kiểm thử backend đạt.
+  - [x] CSV đủ 389 bài, có các ví dụ trong đặc tả.
+  - [x] Trên bản sao (Postgres tạm, đã xóa): đánh dấu thử cả 187 đề xuất; chạy thử không đổi gì; ghi thật đổi đúng 187
+    bài; chạy lại không đổi thêm.
+  - [x] Hoàn tác trên bản sao: dữ liệu trở lại đúng như ban đầu.
