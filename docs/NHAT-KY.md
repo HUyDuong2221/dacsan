@@ -120,6 +120,19 @@ Chỉ sửa tên và tác giả; đường dẫn bài giữ nguyên nên không 
   - [x] Tắt: không canonical, sitemap rỗng, robots không khai sitemap. Bật: đủ cả ba.
   - [ ] Chưa dán thử liên kết vào Zalo/Facebook (cần bản triển khai công khai).
 
+## T7a. Nâng PDF.js — nhánh `dot1/t7-pdfjs` (30/12/2026)
+
+- Khuyến cáo chính thức (github.com/mozilla/pdf.js/security/advisories): bản 3.11.174 dính CVE-2024-4367 (đến 4.1.392, vá ở
+  4.2.67); trước đó đã chặn bằng `isEvalSupported: false`. Lỗi mới hơn GHSA-hq66-cqwq-w95j chỉ ảnh hưởng 5.6.83 đến trước
+  6.2.108.
+- Nâng lên **4.10.38** (giữ `isEvalSupported: false`). Không lên 6.x vì đòi Node 22.13, máy chủ không Docker đang dùng Node 20.
+- Đổi kèm: worker được chép vào `public/` trước khi dev/build (`scripts/copy-pdf-worker.mjs`) vì Next 14 không build được
+  worker dạng ES module. Luôn chạy qua `npm run dev` / `npm run build`, không gọi thẳng `next`.
+- Quay lại bản cũ: `git revert` commit này rồi build lại.
+- Kiểm tra: kiểm tra kiểu và build bản chạy thật đạt; `npm audit` không còn báo pdfjs-dist. Với PDF số 17 thật (144 trang)
+  trên stack riêng: vẽ trang, ảnh thu nhỏ, mục lục, tìm và tô sáng, phóng to, xoay, khung điện thoại; không lỗi console.
+  - [ ] Chưa thử điện thoại thật, Safari/iOS cũ, nút In.
+
 ## T7b. Nâng Next.js — nhánh `dot1/t7-nextjs` (30/12/2026)
 
 **Chọn 16.5.3** (bản LTS đang hoạt động theo nextjs.org/support-policy). 14 đã hết hỗ trợ; 15 chỉ còn vá bảo mật đến
@@ -145,5 +158,6 @@ không cần khôi phục gì. Không Docker: chạy lại kịch bản triển 
 **Còn lại:** Node 20 đã hết hạn hỗ trợ (30/04/2026), nên lên Node 22 ở một việc riêng. `npm audit` còn báo `es-toolkit`
 (qua CKEditor) và `tar`, ngoài phạm vi T7.
 
-**Gộp T7a và T7b:** hai nhánh tách từ cùng một điểm nên sẽ xung đột ở `package.json`, `package-lock.json`, `CLAUDE.md`,
-`docs/NHAT-KY.md`. Giữ cả hai phần; tạo lại lockfile bằng `npm install` rồi build và thử lại PDF trước khi phát hành.
+**Đã gộp T7a và T7b** (nhánh `dot1/gop`): lockfile tạo lại bằng `npm install`.
+- Kiểm tra bản gộp: 164 kiểm thử backend, kiểm tra kiểu, build và ảnh Docker đạt; mở các trang chính và trình đọc PDF bằng
+  Edge (khung máy tính, điện thoại giả lập) không lỗi. Chưa thử điện thoại thật.
