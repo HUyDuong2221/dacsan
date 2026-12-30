@@ -11,14 +11,18 @@ type Props = { params: { slug: string } };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const a = await getOrNull(`/articles/${params.slug}${previewQS()}`);
   if (!a) return { title: 'Không tìm thấy bài viết' };
-  const base = { title: a.title, description: a.lead || undefined, authors: [{ name: a.author }] };
+  const base = { title: a.title, description: a.description, ...(a.author ? { authors: [{ name: a.author }] } : {}) };
   if (a.preview) return { ...base, robots: { index: false, follow: false } };
   const site = await get<Record<string, string>>('/site').catch(() => ({} as Record<string, string>));
+  const seo = await get<{ indexing: boolean }>('/seo').catch(() => null);
   const page = /\d+/.exec(a.page_label || '')?.[0];
   return {
     ...base,
-    alternates: { canonical: `/articles/${a.slug}` },
-    openGraph: { type: 'article', title: a.title, description: a.lead || undefined, url: `/articles/${a.slug}`, images: ['/logo.png'] },
+    ...(seo?.indexing ? { alternates: { canonical: `/articles/${a.slug}` } } : {}),
+    openGraph: {
+      type: 'article', locale: 'vi_VN', siteName: 'Đặc san Khoa học & Phát triển thành phố Đà Nẵng',
+      title: a.title, description: a.description, url: `/articles/${a.slug}`, images: [a.cover_url || '/logo.png'],
+    },
     // thẻ trích dẫn khoa học (Google Scholar đọc các thẻ citation_*)
     other: {
       citation_title: a.title,

@@ -82,6 +82,7 @@ services:
       SMTP_SECURITY: ${SMTP_SECURITY:-starttls}   # starttls | ssl | none
       BACKUP_ALERT_EMAILS: ${BACKUP_ALERT_EMAILS:-}   # nhận email khi sao lưu lỗi/quá hạn; để trống: không gửi
       ASSISTANT_ENABLED: ${ASSISTANT_ENABLED:-false}   # true: bật nút trợ lý và API trợ lý (chỉ cần khởi động lại backend)
+      SEO_INDEXING: ${SEO_INDEXING:-false}   # true: bật sitemap và canonical (khi đã chốt tên miền)
       SEARCH_RATE_LIMIT: ${SEARCH_RATE_LIMIT:-60}   # lượt tìm kiếm/phút cho một IP
       CHAT_RATE_LIMIT: ${CHAT_RATE_LIMIT:-30}   # câu hỏi trợ lý/5 phút cho một IP
       SUBMISSION_NOTIFY_EMAILS: ${SUBMISSION_NOTIFY_EMAILS:-}   # hộp thư nhận báo có bài gửi mới; để trống: các tài khoản xử lý bài

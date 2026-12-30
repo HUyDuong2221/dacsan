@@ -37,6 +37,8 @@ class Settings(BaseSettings):
     smtp_security: str = "starttls"  # starttls | ssl | none
     # Địa chỉ website công khai, dùng tạo link trong email (đặt lại mật khẩu, hủy đăng ký...)
     site_url: str = "http://localhost:3000"
+    # Sitemap và thẻ canonical: chỉ bật khi đã chốt tên miền chính thức (SITE_URL).
+    seo_indexing: bool = False
     # Quét mã độc tệp tải lên bằng ClamAV (clamd). Để trống clamav_host thì không quét.
     clamav_host: str = ""
     clamav_port: int = 3310

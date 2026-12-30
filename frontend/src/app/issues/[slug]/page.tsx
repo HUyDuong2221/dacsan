@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { getOrNull } from '@/lib/api';
+import { get, getOrNull } from '@/lib/api';
 import { previewQS } from '@/lib/preview';
 import IssueBrowser from '@/components/reader/IssueBrowser';
 import PreviewBar from '@/components/site/PreviewBar';
@@ -14,9 +14,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = `Mục lục ${d.issue.label}`;
   if (d.preview) return { title, robots: { index: false, follow: false } };
   const description = d.issue.summary || undefined;
+  const seo = await get<{ indexing: boolean }>('/seo').catch(() => null);
   return {
     title, description,
-    alternates: { canonical: `/issues/${d.issue.slug}` },
+    ...(seo?.indexing ? { alternates: { canonical: `/issues/${d.issue.slug}` } } : {}),
     openGraph: { type: 'website', title, description, url: `/issues/${d.issue.slug}`, images: [d.issue.cover_url || '/logo.png'] },
   };
 }

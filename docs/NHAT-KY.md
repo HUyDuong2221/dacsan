@@ -104,3 +104,18 @@ Chỉ sửa tên và tác giả; đường dẫn bài giữ nguyên nên không 
   - [x] Bài gửi và bài chưa công bố không xuất hiện.
   - [ ] **Câu 7–10 chờ Ban biên tập chọn** (tên tác giả có dấu, chủ đề nhiều từ, đúng tên bài, số chưa công bố).
     Chưa đủ 10/10 nên trợ lý **giữ tắt** (`ASSISTANT_ENABLED=false`).
+
+## T6. Thẻ chia sẻ — nhánh `dot1/t6-the-chia-se` (30/12/2026)
+
+- Trang bài có title, description, thẻ Open Graph và ảnh bìa của số (chưa có bìa thì dùng logo). Không có lời dẫn thì
+  mô tả ghép từ tên bài, tác giả, số, trang; phần nào trống thì bỏ. Sửa dấu thừa ở trích dẫn, thẻ bài và khối tiêu điểm
+  khi bài không có tác giả.
+- Tên miền lấy từ một biến `SITE_URL`. Sitemap và canonical đã viết nhưng **đang tắt** (`SEO_INDEXING=false`); khi đơn
+  vị chủ quản chốt tên miền chính thức thì đặt `SITE_URL`, `SEO_INDEXING=true` rồi khởi động lại backend.
+- robots.txt của trang thật: phần chặn bot AI do **Cloudflare** chèn ("BEGIN Cloudflare Managed content"), không nằm
+  trong mã. Muốn đổi thì chỉnh trong bảng điều khiển Cloudflare. Chưa sửa gì.
+- Kiểm tra: kiểm thử backend và kiểm tra kiểu đạt. Trên stack riêng:
+  - [x] HTML từ máy chủ đủ thẻ ở 5 bài thuộc 5 số khác nhau.
+  - [x] Bài không tác giả, không số trang: không có dấu thừa, không có "undefined".
+  - [x] Tắt: không canonical, sitemap rỗng, robots không khai sitemap. Bật: đủ cả ba.
+  - [ ] Chưa dán thử liên kết vào Zalo/Facebook (cần bản triển khai công khai).

@@ -198,7 +198,7 @@ def home(db: Session = Depends(get_db)):
     for a in featured:
         slides.append({
             "key": a.slug,
-            "kicker": f"{a.author} · {a.page_label}",
+            "kicker": " · ".join(x for x in (a.author, a.page_label) if x),
             "title": a.title,
             "excerpt": a.hero_excerpt or a.lead or "",
             "href": f"/articles/{a.slug}",
@@ -268,6 +268,16 @@ def issue_detail(slug: str, preview: str | None = None, db: Session = Depends(ge
     }
 
 
+def share_description(a: TocEntry) -> str:
+    """Mô tả cho thẻ chia sẻ: lời dẫn nếu có, không thì ghép từ tên bài, tác giả (nếu có), số và trang."""
+    lead = " ".join((a.lead or "").split())
+    if lead:
+        return lead if len(lead) <= 200 else lead[:200].rsplit(" ", 1)[0] + "…"
+    head = f"{a.title} – {a.author}" if a.author else a.title
+    place = ", ".join(x for x in ("Đặc san Khoa học & Phát triển thành phố Đà Nẵng", a.issue.label, a.page_label) if x)
+    return f"{head}. {place}."
+
+
 @router.get("/articles/{slug}")
 def article_detail(slug: str, preview: str | None = None, db: Session = Depends(get_db)):
     pid = preview_issue_id(preview)
@@ -278,7 +288,9 @@ def article_detail(slug: str, preview: str | None = None, db: Session = Depends(
     pos = next(k for k, s in enumerate(siblings) if s.id == a.id)
     prev_, next_ = siblings[(pos - 1) % len(siblings)], siblings[(pos + 1) % len(siblings)]
     toc = ([ "Lời dẫn" ] if a.lead else []) + headings(a.body)
-    cite = f"{a.author} ({a.issue.year}). {a.title}. Đặc san Khoa học & Phát triển thành phố Đà Nẵng, {a.issue.label.lower()}, {a.page_label}."
+    place = ", ".join(x for x in ("Đặc san Khoa học & Phát triển thành phố Đà Nẵng", a.issue.label.lower(), a.page_label) if x)
+    # không có tác giả thì tên bài đứng đầu, theo cách trích dẫn thông thường
+    cite = (f"{a.author} ({a.issue.year}). {a.title}. " if a.author else f"{a.title} ({a.issue.year}). ") + f"{place}."
     # mục lục của cả số cho ngăn kéo
     groups: list[dict] = []
     for s in siblings:
@@ -294,6 +306,8 @@ def article_detail(slug: str, preview: str | None = None, db: Session = Depends(
         "body": a.body or "",
         "toc": toc,
         "citation": cite,
+        "description": share_description(a),
+        "cover_url": a.issue.cover_url,
         "published_at": a.issue.published_at.isoformat() if a.issue.published_at else None,
         "pdf_url": a.issue.pdf_url,
         "position": {"index": pos + 1, "total": len(siblings)},
@@ -491,12 +505,15 @@ def chat(body: ChatIn, request: Request, db: Session = Depends(get_db)):
 # ---------- dữ liệu cho sitemap.xml, robots.txt, thẻ chia sẻ ----------
 @router.get("/seo")
 def seo():
-    return {"site_url": mailer.site_url()}
+    """Địa chỉ website (SITE_URL) và công tắc sitemap/canonical: tắt cho tới khi chốt tên miền chính thức."""
+    return {"site_url": mailer.site_url(), "indexing": settings.seo_indexing}
 
 
 @router.get("/sitemap")
 def sitemap(db: Session = Depends(get_db)):
-    """Mọi đường dẫn công khai đang hiển thị, kèm ngày sửa gần nhất."""
+    """Mọi đường dẫn công khai đang hiển thị, kèm ngày sửa gần nhất. SEO_INDEXING tắt thì trả danh sách rỗng."""
+    if not settings.seo_indexing:
+        return {"site_url": mailer.site_url(), "urls": []}
     out: list[dict] = [{"path": p, "updated": None} for p in
                        ("/", "/issues", "/bai-viet", "/tin-hoat-dong", "/tieu-diem", "/research", "/gui-bai")]
 
