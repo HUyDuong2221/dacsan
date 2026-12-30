@@ -1,9 +1,9 @@
-"""Tra cứu cho trợ lý Đặc san (chưa dùng LLM).
+"""Tìm và xếp hạng bài, dùng chung cho trang Tìm kiếm và trợ lý Đặc san (chưa dùng LLM).
 
-So khớp theo TỪ NGUYÊN VẸN (không khớp chuỗi con): câu hỏi gõ có dấu thì so đúng dấu ("đổi" khác "đời"),
-gõ không dấu thì so không dấu. Từ hỏi chung chung bị bỏ, bài phải khớp phần lớn số từ còn lại.
+So khớp theo TỪ NGUYÊN VẸN (không khớp chuỗi con): gõ có dấu thì so đúng dấu ("đổi" khác "đời"), gõ không dấu
+thì so không dấu. Bài phải có ĐỦ mọi từ (trong tên bài và tác giả, hoặc đúng cả cụm trong lời dẫn/toàn văn),
+để không trả kết quả khớp yếu. Trợ lý chỉ thêm bước bỏ từ hỏi chung chung khi cả câu không ra kết quả.
 """
-import math
 import re
 import unicodedata
 
@@ -53,23 +53,43 @@ def _tokens(text: str, accented: bool) -> list[str]:
     return re.findall(r"\w+", t if accented else fold(t))
 
 
-def rank(entries, words: list[str], accented: bool, limit: int = 5) -> list:
-    """Xếp hạng các dòng mục lục theo tiêu đề, tác giả, chuyên mục. Trả tối đa `limit` bài đủ liên quan."""
+def is_accented(text: str) -> bool:
+    t = normalize(text)
+    return fold(t) != t
+
+
+def _has_phrase(tokens: list[str], words: list[str]) -> bool:
+    return f" {' '.join(words)} " in f" {' '.join(tokens)} "
+
+
+def rank(entries, words: list[str], accented: bool, limit: int | None = None) -> list:
+    """Các bài có đủ mọi từ, xếp: tên bài mở đầu bằng cụm cần tìm, cụm nằm liền trong tên bài/tác giả,
+    nhiều từ nằm trong tên bài, rồi số mới hơn. Bài chỉ có đúng cả cụm trong lời dẫn/toàn văn xếp cuối."""
     if not words:
         return []
-    need = math.ceil(len(words) * 0.6)
     scored = []
     for e in entries:
         title, author = _tokens(e.title, accented), _tokens(e.author, accented)
-        field = set(_tokens(e.field.name if e.field else "", accented))
-        in_title = [w for w in words if w in title]
-        in_author = [w for w in words if w in author]
-        matched = set(in_title) | set(in_author) | (field & set(words))
-        if len(matched) < need:
+        if set(words) <= set(title) | set(author):
+            score = (1, title[: len(words)] == words, _has_phrase(title, words) or _has_phrase(author, words),
+                     len(set(words) & set(title)))
+        elif _has_phrase(_tokens(f"{getattr(e, 'lead', None) or ''} {getattr(e, 'body', None) or ''}", accented), words):
+            score = (0, False, False, 0)
+        else:
             continue
-        line = f" {' '.join(title)} | {' '.join(author)} "
-        phrases = sum(1 for a, b in zip(words, words[1:]) if f" {a} {b} " in line)
-        score = 2 * len(in_title) + 3 * len(in_author) + len(field & set(words)) + 4 * phrases
-        scored.append((score, e.issue.number, -e.sort_order, e.id, e))
-    scored.sort(key=lambda x: x[:4], reverse=True)
-    return [x[4] for x in scored[:limit]]
+        scored.append(((*score, e.issue.number, -e.sort_order, e.id), e))
+    scored.sort(key=lambda x: x[0], reverse=True)
+    return [e for _, e in scored[:limit]]
+
+
+def search(entries, q: str) -> list:
+    """Tìm theo đúng chữ người dùng gõ (không bỏ từ nào): ô từ khóa của trang Tìm kiếm và trợ lý."""
+    accented = is_accented(q)
+    return rank(entries, _tokens(q, accented), accented)
+
+
+def by_author(entries, name: str) -> list:
+    """Chỉ tìm trong ô tác giả, giữ nguyên thứ tự đưa vào."""
+    accented = is_accented(name)
+    words = _tokens(name, accented)
+    return [e for e in entries if words and _has_phrase(_tokens(e.author, accented), words)]

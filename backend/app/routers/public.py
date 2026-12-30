@@ -1,10 +1,12 @@
 import re
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from ..config import settings
 from ..db import get_db
 from ..models import BANNER_POSITIONS, Activity, Banner, Field, Issue, Page, Post, Setting, Spotlight, TocEntry
 from ..security import chat_limiter, client_ip, preview_issue_id, search_limiter
@@ -50,9 +52,14 @@ def issue_card(i: Issue, counts: dict[int, int]) -> dict:
     }
 
 
+# Một cách đếm "bài công khai" cho trang chủ, thẻ số, trang chi tiết số và trang tìm kiếm: mọi dòng mục lục
+# trừ "trang đầu số" (trang chi tiết số gọi phần này là "mục", không tính là bài).
+COUNTED = TocEntry.is_front.is_(False)
+
+
 def counts(db: Session) -> dict[int, int]:
     rows = db.execute(
-        select(TocEntry.issue_id, func.count()).group_by(TocEntry.issue_id)
+        select(TocEntry.issue_id, func.count()).where(COUNTED).group_by(TocEntry.issue_id)
     ).all()
     return {r[0]: r[1] for r in rows}
 
@@ -62,10 +69,10 @@ def published_articles():
 
 
 def article_total(db: Session) -> int:
-    """Số bài của các số đã công bố, không kể trang đầu số. Dùng chung cho trang chủ và trang Đặc san."""
+    """Số bài của các số đã công bố, xem COUNTED. Dùng chung cho trang chủ và trang Đặc san."""
     return db.scalar(
         select(func.count()).select_from(TocEntry).join(Issue)
-        .where(Issue.published.is_(True), TocEntry.is_front.is_(False))
+        .where(Issue.published.is_(True), COUNTED)
     ) or 0
 
 
@@ -142,15 +149,26 @@ def spotlight_items(db: Session, limit: int | None = None) -> list[dict]:
     return out
 
 
-def like(col, q: str):
-    q = q.replace("%", r"\%").replace("_", r"\_")
-    return func.unaccent(col).ilike(func.unaccent(f"%{q}%"), escape="\\")
-
-
 # ---------- endpoints ----------
+# Ô thông tin chân trang: chỗ còn để trong ngoặc vuông ("[Số nhà, đường]", "[email]") là chữ mẫu, không được ra website.
+CONTACT_KEYS = ("contact", "license", "address", "phone", "email", "license_no", "license_authority", "license_date")
+PLACEHOLDER_RE = re.compile(r"\[[^\]]*\]")
+
+
 @router.get("/site")
 def site(db: Session = Depends(get_db)):
-    return {s.key: s.value for s in db.scalars(select(Setting))}
+    out = {s.key: s.value for s in db.scalars(select(Setting))}
+    for k in CONTACT_KEYS:  # bỏ cả dòng còn chữ mẫu
+        if k in out:
+            out[k] = "\n".join(x for x in (out[k] or "").splitlines() if x.strip() and not PLACEHOLDER_RE.search(x))
+    return out
+
+
+@router.get("/features")
+def features(db: Session = Depends(get_db)):
+    """Phần nào đang bật trên website: trợ lý (cấu hình máy chủ) và mục Nghiên cứu – Trao đổi (khi đã có bài)."""
+    has_research = db.scalar(published_articles().where(TocEntry.is_research.is_(True)).limit(1)) is not None
+    return {"assistant": settings.assistant_enabled, "research": has_research}
 
 
 @router.get("/home")
@@ -180,7 +198,7 @@ def home(db: Session = Depends(get_db)):
     for a in featured:
         slides.append({
             "key": a.slug,
-            "kicker": f"{a.author} · {a.page_label}",
+            "kicker": " · ".join(x for x in (a.author, a.page_label) if x),
             "title": a.title,
             "excerpt": a.hero_excerpt or a.lead or "",
             "href": f"/articles/{a.slug}",
@@ -245,9 +263,19 @@ def issue_detail(slug: str, preview: str | None = None, db: Session = Depends(ge
         "issue": issue_card(i, counts(db)),
         "front": [article_card(a) for a in arts if a.is_front],
         "groups": groups,
-        "total": len(arts),
+        "total": sum(not a.is_front for a in arts),
         "preview": not i.published,
     }
+
+
+def share_description(a: TocEntry) -> str:
+    """Mô tả cho thẻ chia sẻ: lời dẫn nếu có, không thì ghép từ tên bài, tác giả (nếu có), số và trang."""
+    lead = " ".join((a.lead or "").split())
+    if lead:
+        return lead if len(lead) <= 200 else lead[:200].rsplit(" ", 1)[0] + "…"
+    head = f"{a.title} – {a.author}" if a.author else a.title
+    place = ", ".join(x for x in ("Đặc san Khoa học & Phát triển thành phố Đà Nẵng", a.issue.label, a.page_label) if x)
+    return f"{head}. {place}."
 
 
 @router.get("/articles/{slug}")
@@ -260,7 +288,9 @@ def article_detail(slug: str, preview: str | None = None, db: Session = Depends(
     pos = next(k for k, s in enumerate(siblings) if s.id == a.id)
     prev_, next_ = siblings[(pos - 1) % len(siblings)], siblings[(pos + 1) % len(siblings)]
     toc = ([ "Lời dẫn" ] if a.lead else []) + headings(a.body)
-    cite = f"{a.author} ({a.issue.year}). {a.title}. Đặc san Khoa học & Phát triển thành phố Đà Nẵng, {a.issue.label.lower()}, {a.page_label}."
+    place = ", ".join(x for x in ("Đặc san Khoa học & Phát triển thành phố Đà Nẵng", a.issue.label.lower(), a.page_label) if x)
+    # không có tác giả thì tên bài đứng đầu, theo cách trích dẫn thông thường
+    cite = (f"{a.author} ({a.issue.year}). {a.title}. " if a.author else f"{a.title} ({a.issue.year}). ") + f"{place}."
     # mục lục của cả số cho ngăn kéo
     groups: list[dict] = []
     for s in siblings:
@@ -276,6 +306,8 @@ def article_detail(slug: str, preview: str | None = None, db: Session = Depends(
         "body": a.body or "",
         "toc": toc,
         "citation": cite,
+        "description": share_description(a),
+        "cover_url": a.issue.cover_url,
         "published_at": a.issue.published_at.isoformat() if a.issue.published_at else None,
         "pdf_url": a.issue.pdf_url,
         "position": {"index": pos + 1, "total": len(siblings)},
@@ -311,6 +343,13 @@ def post_detail(slug: str, db: Session = Depends(get_db)):
 
 
 SEARCH_LIMIT = 100
+ASSISTANT_LIMIT = 5
+
+
+def candidates(db: Session, stmt=None) -> list[TocEntry]:
+    """Bài công khai để tìm kiếm, số mới trước. Trang Tìm kiếm và trợ lý cùng lấy từ đây."""
+    stmt = published_articles().where(COUNTED) if stmt is None else stmt
+    return db.scalars(stmt.order_by(Issue.number.desc(), TocEntry.sort_order, TocEntry.id)).unique().all()
 
 
 @router.get("/search")
@@ -334,20 +373,20 @@ def search(
         raise HTTPException(422, "Tên tác giả cần ít nhất 2 ký tự")
     if not (q or issue or field or author or year):
         raise HTTPException(422, "Nhập từ khóa hoặc chọn ít nhất một bộ lọc")
-    stmt = published_articles()
-    if q:
-        stmt = stmt.where(or_(like(TocEntry.title, q), like(TocEntry.author, q), like(TocEntry.lead, q), like(TocEntry.body, q)))
-    if author:
-        stmt = stmt.where(like(TocEntry.author, author))
+    stmt = published_articles().where(COUNTED)
     if issue:
         stmt = stmt.where(Issue.slug == issue)
     if year:
         stmt = stmt.where(Issue.year == year)
     if field:
         stmt = stmt.join(Field, TocEntry.field_id == Field.id).where(Field.name == field)
-    total = db.scalar(select(func.count()).select_from(stmt.with_only_columns(TocEntry.id).subquery())) or 0
-    rows = db.scalars(stmt.order_by(Issue.number.desc(), TocEntry.sort_order).limit(SEARCH_LIMIT)).unique().all()
-    return {"q": q, "count": len(rows), "total": total, "results": [article_card(a) for a in rows]}
+    found = candidates(db, stmt)
+    if author:
+        found = chat_search.by_author(found, author)
+    if q:
+        found = chat_search.search(found, q)  # xếp theo mức phù hợp
+    rows = found[:SEARCH_LIMIT]
+    return {"q": q, "count": len(rows), "total": len(found), "results": [article_card(a) for a in rows]}
 
 
 @router.get("/search/options")
@@ -391,58 +430,90 @@ def featured_items(db: Session = Depends(get_db)):
 
 class ChatIn(BaseModel):
     question: str
+    mode: str = ""  # "author": câu này là tên tác giả (sau khi trợ lý hỏi tên)
 
 
-def _reply(answer: str, link: str | None = None, rows=()) -> dict:
-    return {"answer": answer, "link": link, "articles": [article_card(a) for a in rows]}
+RULES_PAGE = "/trang/the-le-gui-bai"
+ASK_AUTHOR = "Bạn cần tìm tác giả nào? Hãy nhập tên tác giả."
+
+
+def _reply(answer: str, link: str | None = None, rows=(), expect: str = "", link_label: str = "Mở trang") -> dict:
+    return {"answer": answer, "link": link, "link_label": link_label,
+            "articles": [article_card(a) for a in rows], "expect": expect}
+
+
+def _found(answer: str, rows: list, **query) -> dict:
+    """Tối đa 5 bài, kèm liên kết sang trang Tìm kiếm với đúng điều kiện đó (cùng thứ tự)."""
+    return _reply(answer, "/search?" + urlencode(query), rows[:ASSISTANT_LIMIT], link_label="Xem tất cả kết quả")
+
+
+def _by_author(db: Session, name: str) -> dict:
+    name = name.strip(" :?.\"“”")[:100]
+    if len(name) < 2:
+        return _reply(ASK_AUTHOR, expect="author")
+    rows = chat_search.by_author(candidates(db), name)
+    if not rows:
+        return _reply(f"Không tìm thấy tác giả “{name}”. Bạn nhập lại tên tác giả nhé.", expect="author")
+    return _found(f"Tìm thấy {len(rows)} bài của tác giả “{name}”:", rows, author=name)
 
 
 @router.post("/chat")
 def chat(body: ChatIn, request: Request, db: Session = Depends(get_db)):
-    """Trợ lý tra cứu dựa trên tìm kiếm (chưa dùng LLM), xem services/chat_search.py."""
+    """Trợ lý tra cứu, dùng chung bộ tìm kiếm với trang Tìm kiếm (chưa dùng LLM)."""
+    if not settings.assistant_enabled:
+        raise HTTPException(404, "Trợ lý đang tạm tắt. Bạn dùng trang Tìm kiếm nhé.")
     ip = client_ip(request)
     chat_limiter.check(ip)
     chat_limiter.record(ip)
-    q = body.question.strip()[:200]
+    q = body.question.strip()[:100]
     if len(q) < 2:
         raise HTTPException(422, "Câu hỏi quá ngắn")
-    low = q.lower()
+    low = chat_search.normalize(q)
     if "gửi bài" in low or "thể lệ" in low or "bản thảo" in low:
-        return _reply("Bạn có thể gửi bản thảo trực tiếp bằng biểu mẫu Gửi bài; thể lệ và quy trình gửi bài có ở trang Hỏi đáp.", "/gui-bai")
+        return _reply("Thể lệ gửi bài và cách gửi bản thảo có ở trang dưới đây.", RULES_PAGE, link_label="Xem thể lệ gửi bài")
+    if body.mode == "author":
+        return _by_author(db, q)
     ask = chat_search.parse(q)
     words = ask["words"]
+    if ask["author"] and ask["number"] is None:
+        name = q[low.index("tác giả") + len("tác giả"):] if "tác giả" in low else ""
+        return _by_author(db, name)
     issue = None
     if ask["number"] is not None:
         issue = db.scalars(select(Issue).where(Issue.published.is_(True), Issue.number == ask["number"])).first()
         if not issue:
-            return _reply(f"Chưa có số {ask['number']} trên website. Bạn xem danh sách các số đã phát hành nhé.", "/issues")
+            return _reply(f"Số {ask['number']} không có hoặc chưa được công bố trên website. "
+                          "Bạn xem danh sách các số đã phát hành nhé.", "/issues")
     elif ask["latest"]:
         issue = latest_issue(db)
-    stmt = published_articles()
     if issue:
-        stmt = stmt.where(TocEntry.issue_id == issue.id)
-    if issue and not words:
-        rows = db.scalars(ordered(stmt.where(TocEntry.is_front.is_(False))).limit(5)).unique().all()
-        return _reply(f"Một số bài trong {issue.label}:", f"/issues/{issue.slug}", rows)
-    if not words:
-        if ask["author"]:
-            return _reply("Bạn hãy nhập tên tác giả cần tìm, ví dụ: “Nguyễn Văn A”.", "/search")
-        return _reply("Bạn hãy nhập tên tác giả hoặc từ khóa trong tiêu đề bài.", "/search")
-    rows = chat_search.rank(db.scalars(stmt).unique().all(), words, ask["accented"])
+        rows = candidates(db, published_articles().where(COUNTED, TocEntry.issue_id == issue.id))
+        if words:
+            rows = chat_search.rank(rows, words, ask["accented"])
+        if not rows:
+            return _reply(f"Chưa tìm thấy bài phù hợp trong {issue.label}.", f"/issues/{issue.slug}")
+        return _found(f"Bài trong {issue.label}:", rows, issue=issue.slug)
+    entries = candidates(db)
+    keyword, rows = q, chat_search.search(entries, q)
+    if not rows and words:  # câu hỏi có từ đệm: bỏ từ hỏi chung chung rồi tìm lại
+        keyword, rows = " ".join(words), chat_search.rank(entries, words, ask["accented"])
     if not rows:
-        return _reply("Chưa tìm thấy bài phù hợp. Hãy thử tên tác giả hoặc từ khóa trong tiêu đề.", "/search")
-    return _reply(f"Tìm thấy {len(rows)} bài phù hợp:", None, rows)
+        return _reply("Không tìm thấy bài phù hợp. Bạn thử từ khóa khác hoặc dùng trang Tìm kiếm.", "/search")
+    return _found(f"Tìm thấy {len(rows)} bài phù hợp:", rows, q=keyword)
 
 
 # ---------- dữ liệu cho sitemap.xml, robots.txt, thẻ chia sẻ ----------
 @router.get("/seo")
 def seo():
-    return {"site_url": mailer.site_url()}
+    """Địa chỉ website (SITE_URL) và công tắc sitemap/canonical: tắt cho tới khi chốt tên miền chính thức."""
+    return {"site_url": mailer.site_url(), "indexing": settings.seo_indexing}
 
 
 @router.get("/sitemap")
 def sitemap(db: Session = Depends(get_db)):
-    """Mọi đường dẫn công khai đang hiển thị, kèm ngày sửa gần nhất."""
+    """Mọi đường dẫn công khai đang hiển thị, kèm ngày sửa gần nhất. SEO_INDEXING tắt thì trả danh sách rỗng."""
+    if not settings.seo_indexing:
+        return {"site_url": mailer.site_url(), "urls": []}
     out: list[dict] = [{"path": p, "updated": None} for p in
                        ("/", "/issues", "/bai-viet", "/tin-hoat-dong", "/tieu-diem", "/research", "/gui-bai")]
 

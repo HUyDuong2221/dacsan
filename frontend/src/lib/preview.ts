@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 export const PREVIEW_COOKIE = 'dacsan_preview';
 
 /** Chuỗi "?preview=<token>" để gửi kèm khi gọi API số/bài, hoặc "" nếu không ở chế độ xem trước. */
-export function previewQS(): string {
-  const t = cookies().get(PREVIEW_COOKIE)?.value;
+export async function previewQS(): Promise<string> {
+  const t = (await cookies()).get(PREVIEW_COOKIE)?.value;
   return t ? `?preview=${encodeURIComponent(t)}` : '';
 }

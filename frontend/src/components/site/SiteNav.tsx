@@ -22,13 +22,14 @@ const ALT = 'Đặc san Khoa học & Phát triển thành phố Đà Nẵng';
 
 // Header dùng chung cho mọi trang công khai (trang admin tự ẩn qua admin.css).
 // previewPath: khung xem trước trong admin giả lập đang ở một trang công khai.
-export default function SiteNav({ site, dateStr, latestLabel, previewPath }: { site: Record<string, string>; dateStr: string; latestLabel?: string; previewPath?: string }) {
+export default function SiteNav({ site, dateStr, latestLabel, previewPath, hasResearch = true }: { site: Record<string, string>; dateStr: string; latestLabel?: string; previewPath?: string; hasResearch?: boolean }) {
   const current = usePathname() || '/';
   const path = previewPath || current;
   const [menu, setMenu] = useState(false);
   useEffect(() => setMenu(false), [path]);
   const logo = site.logo_url || '/logo.png';
-  const NAV = toNav(visibleMenu(site.nav_menu)); // menu sửa ở admin: Giao diện › Menu điều hướng
+  // menu sửa ở admin: Giao diện › Menu điều hướng. Mục Nghiên cứu – Trao đổi tự ẩn khi chưa có bài (URL vẫn mở được).
+  const NAV = toNav(visibleMenu(site.nav_menu).filter((m) => hasResearch || m.href !== '/research'));
 
   return (
     <>

@@ -15,7 +15,7 @@ def test_home(client):
 
 def test_issue_detail_groups(client):
     d = client.get(f"{P}/issues/so-17-6-2026").json()
-    assert d["total"] == 25 and len(d["front"]) == 2
+    assert d["total"] == 23 and len(d["front"]) == 2  # trang đầu số không tính là bài
     assert [g["field"] for g in d["groups"]][0].startswith("Đại hội")
 
 
@@ -41,7 +41,7 @@ def test_subscribe_validation(client):
 
 
 def test_chat(client):
-    assert client.post(f"{P}/chat", json={"question": "Thể lệ gửi bài?"}).json()["link"] == "/gui-bai"
+    assert client.post(f"{P}/chat", json={"question": "Thể lệ gửi bài?"}).json()["link"] == "/trang/the-le-gui-bai"
     assert client.post(f"{P}/chat", json={"question": "Phạm Ngọc Linh"}).json()["articles"]
 
 

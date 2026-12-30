@@ -89,8 +89,7 @@ SETTINGS = {
     "hero_intro": "Toàn văn đọc trực tiếp trên web, không cần tải PDF. Mục lục giữ đúng thứ tự chuyên mục của bản in, kèm số trang để đối chiếu.",
     "org_name": "Liên hiệp các Hội Khoa học và Kỹ thuật thành phố Đà Nẵng",
     "issn": "2734-9098",
-    "contact": "[Số nhà, đường], phường [...], thành phố Đà Nẵng\nĐiện thoại: 0236 [......]\nEmail: [email]@dusta.org.vn",
-    "license": "Giấy phép xuất bản số [.../GP-...] do [cơ quan cấp] cấp ngày [..../..../....]",
+    # địa chỉ, điện thoại, email, giấy phép: chỉ nhập thông tin thật ở quản trị (Thông tin website); trống thì không hiện
     "copyright": "Nội dung theo giấy phép CC BY-NC 4.0",
     "publisher": "VÕ CÔNG TRÍ",
     "editors": "MAI ĐỨC LỘC – LÊ MINH HÙNG",

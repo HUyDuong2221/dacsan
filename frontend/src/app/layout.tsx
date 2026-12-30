@@ -28,15 +28,17 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, them
 export const dynamic = 'force-dynamic';
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [site, all, pages, maintenance] = await Promise.all([
+  const [site, all, pages, maintenance, features] = await Promise.all([
     get('/site').catch(() => ({} as Record<string, string>)),
     get('/issues').catch(() => ({ issues: [] as any[] })),
     get('/pages').catch(() => [] as { slug: string; title: string }[]),
     get<MaintenanceState>('/maintenance').catch(() => null),
+    // lỗi thì coi như trợ lý tắt, menu giữ đủ mục
+    get<{ assistant: boolean; research: boolean }>('/features').catch(() => ({ assistant: false, research: true })),
   ]);
   const latestLabel = latestIssueLabel(all.issues?.[0]);
   return (
-    <html lang="vi">
+    <html lang="vi" data-scroll-behavior="smooth">
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
@@ -61,11 +63,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </svg>
             <div className="blob" />
           </div>
-          <SiteNav site={site} dateStr={viDate()} latestLabel={latestLabel} />
+          <SiteNav site={site} dateStr={viDate()} latestLabel={latestLabel} hasResearch={features.research} />
           <main>{children}</main>
           <Footer site={site} pages={pages} />
         </div>
-        <ChatWidget />
+        <ChatWidget assistant={features.assistant} />
         <Maintenance initial={maintenance} />
       </body>
     </html>

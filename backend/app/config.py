@@ -37,12 +37,22 @@ class Settings(BaseSettings):
     smtp_security: str = "starttls"  # starttls | ssl | none
     # Địa chỉ website công khai, dùng tạo link trong email (đặt lại mật khẩu, hủy đăng ký...)
     site_url: str = "http://localhost:3000"
+    # Sitemap và thẻ canonical: chỉ bật khi đã chốt tên miền chính thức (SITE_URL).
+    seo_indexing: bool = False
     # Quét mã độc tệp tải lên bằng ClamAV (clamd). Để trống clamav_host thì không quét.
     clamav_host: str = ""
     clamav_port: int = 3310
     clamav_fail_open: bool = False  # máy quét lỗi/chưa sẵn sàng: false = từ chối tệp (an toàn), true = vẫn nhận
     # Sao lưu: thư mục chứa bản sao lưu do container backup tạo (volume backups)
+    # Nhận thư báo có bài gửi mới, cách nhau bằng dấu phẩy. Để trống: gửi cho mọi tài khoản có quyền xử lý bài gửi.
+    submission_notify_emails: str = ""
+    # Trợ lý Đặc san (nút chat và API /public/chat). Mặc định tắt; bật khi bộ câu kiểm thử đã đạt.
+    assistant_enabled: bool = False
+    search_rate_limit: int = 60  # số lượt tìm kiếm mỗi phút cho một địa chỉ IP
+    chat_rate_limit: int = 30  # số câu hỏi trợ lý mỗi 5 phút cho một địa chỉ IP
     backup_dir: str = "/backups"
+    # Nhận email khi sao lưu lỗi hoặc quá hạn, cách nhau bằng dấu phẩy. Để trống: không gửi (xem services/backup_alert.py).
+    backup_alert_emails: str = ""
     # Chỉ compose dev đặt true: cho phép khởi động với JWT_SECRET/ADMIN_PASSWORD/mật khẩu DB mặc định.
     # KHÔNG đặt trên server: backend từ chối khởi động khi còn giá trị mặc định (xem insecure_settings()).
     allow_insecure_secrets: bool = False

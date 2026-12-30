@@ -108,7 +108,7 @@ h1, h2, h3 { margin: 0; text-wrap: pretty; }
 .chat header .x { border: 1px solid rgba(168,212,238,.5); background: transparent; color: #eaf6ff; width: 30px; height: 30px; font-size: 15px; border-radius: 2px; }
 .chat .cb { padding: 18px; }
 .chat .cb p { font-size: 14.5px; line-height: 1.6; color: var(--ink2); margin: 0 0 14px; text-wrap: pretty; }
-.chat .msgs { max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; font-size: 14.5px; }
+.chat .msgs { max-height: min(320px, 38vh); overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; font-size: 14.5px; }
 .chat .chipx { border: 1px solid var(--line2); background: #f7f9fe; padding: 7px 11px; font-size: 12.5px; color: var(--blue); transition: border-color .16s; }
 .chat .chipx:hover { border-color: var(--blue); }
 .msg-u { align-self: flex-end; background: var(--tint); padding: 8px 12px; border-radius: 2px; max-width: 85%; }

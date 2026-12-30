@@ -5,7 +5,7 @@ import { fmtDate, getOrNull } from '@/lib/api';
 import PdfReader from '@/components/reader/PdfReader';
 import '@/components/site/listing.css';
 
-type Props = { params: { slug: string } };
+type Props = { params: Promise<{ slug: string }> };
 
 // Trang nội dung tĩnh (Giới thiệu, Ban biên tập, Hỏi đáp...) soạn ở mục "Trang nội dung" trong admin.
 async function load(slug: string) {
@@ -13,7 +13,8 @@ async function load(slug: string) {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const p = await load(params.slug);
+  const { slug } = await params;
+  const p = await load(slug);
   return { title: p ? p.title : 'Không tìm thấy' };
 }
 
@@ -21,7 +22,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 const FILE_KIND: Record<string, string> = { pdf: 'bản PDF', doc: 'bản Word', docx: 'bản Word' };
 
 export default async function StaticPage({ params }: Props) {
-  const p = await load(params.slug);
+  const { slug } = await params;
+  const p = await load(slug);
   if (!p) notFound();
   const file: string | null = p.attachment_url || null;
   const ext = file ? (file.split(/[?#]/)[0].match(/\.(\w+)$/)?.[1] || '').toLowerCase() : '';

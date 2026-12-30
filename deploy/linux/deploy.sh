@@ -3,7 +3,7 @@
 #
 # Cần cài sẵn (cho toàn hệ thống, không dùng nvm/pyenv trong thư mục cá nhân):
 #   - Python 3.10–3.13 kèm venv      (Ubuntu: apt install python3 python3-venv)
-#   - Node.js 20 và npm              (https://nodejs.org hoặc NodeSource)
+#   - Node.js 20.9+ và npm              (https://nodejs.org hoặc NodeSource)
 #   - PostgreSQL 13 trở lên          (Ubuntu: apt install postgresql postgresql-contrib)
 #
 # Tạo database một lần (mật khẩu phải trùng POSTGRES_PASSWORD trong deploy/linux/.env):
@@ -70,6 +70,12 @@ SMTP_USER=
 SMTP_PASSWORD=
 SMTP_FROM=
 SMTP_SECURITY=starttls
+BACKUP_ALERT_EMAILS=
+ASSISTANT_ENABLED=false
+SEO_INDEXING=false
+SEARCH_RATE_LIMIT=60
+CHAT_RATE_LIMIT=30
+SUBMISSION_NOTIFY_EMAILS=
 
 CLAMAV_HOST=
 CLAMAV_FAIL_OPEN=false
@@ -113,7 +119,7 @@ API_URL="http://127.0.0.1:$BACKEND_PORT"
 step "Kiểm tra phần mềm"
 for c in python3 node npm systemctl curl; do command -v "$c" >/dev/null || die "Chưa cài $c"; done
 python3 -c 'import sys; sys.exit(0 if (3,10) <= sys.version_info[:2] <= (3,13) else 1)' || die "Cần Python 3.10–3.13"
-[ "$(node -p 'process.versions.node.split(".")[0]')" -ge 18 ] || die "Cần Node.js 18 trở lên (khuyên dùng 20)"
+node -e 'const [a,b]=process.versions.node.split(".").map(Number); process.exit(a>20||(a===20&&b>=9)?0:1)' || die "Cần Node.js 20.9 trở lên (khuyên dùng 22)"
 NODE_BIN="$(readlink -f "$(command -v node)")"
 [[ "$NODE_BIN" != /home/* && "$NODE_BIN" != /root/* ]] || die "Node.js đang nằm trong thư mục cá nhân ($NODE_BIN). Hãy cài cho toàn hệ thống."
 
@@ -176,6 +182,12 @@ put REQUIRE_2FA "$(cfg REQUIRE_2FA true)" "$BE"
 put FORWARDED_HOPS "$(cfg FORWARDED_HOPS 0)" "$BE"
 put SMTP_PORT "$(cfg SMTP_PORT 587)" "$BE"
 put SMTP_SECURITY "$(cfg SMTP_SECURITY starttls)" "$BE"
+put BACKUP_ALERT_EMAILS "$(cfg BACKUP_ALERT_EMAILS)" "$BE"
+put ASSISTANT_ENABLED "$(cfg ASSISTANT_ENABLED false)" "$BE"
+put SEARCH_RATE_LIMIT "$(cfg SEARCH_RATE_LIMIT 60)" "$BE"
+put CHAT_RATE_LIMIT "$(cfg CHAT_RATE_LIMIT 30)" "$BE"
+put SEO_INDEXING "$(cfg SEO_INDEXING false)" "$BE"
+put SUBMISSION_NOTIFY_EMAILS "$(cfg SUBMISSION_NOTIFY_EMAILS)" "$BE"
 put CLAMAV_FAIL_OPEN "$(cfg CLAMAV_FAIL_OPEN false)" "$BE"
 put SITE_URL "$(cfg SITE_URL "http://localhost:$WEB_PORT")" "$BE"
 put MEDIA_DIR "$DATA_DIR/media" "$BE"

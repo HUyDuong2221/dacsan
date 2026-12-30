@@ -10,7 +10,8 @@ export const metadata: Metadata = { title: 'Tìm bài báo' };
 type SP = { q?: string; issue?: string; field?: string; author?: string; year?: string };
 type Options = { issues: { slug: string; label: string }[]; fields: string[]; years: number[] };
 
-export default async function SearchPage({ searchParams }: { searchParams: SP }) {
+export default async function SearchPage(props: { searchParams: Promise<SP> }) {
+  const searchParams = await props.searchParams;
   const q = (searchParams.q || '').trim();
   const author = (searchParams.author || '').trim();
   const issue = searchParams.issue || '';
@@ -25,7 +26,7 @@ export default async function SearchPage({ searchParams }: { searchParams: SP })
   if (any && !tooShort) {
     const qs = new URLSearchParams(Object.entries({ q, author, issue, field, year }).filter(([, v]) => v) as [string, string][]);
     // gửi kèm IP người dùng để giới hạn tần suất tính riêng từng người, không chung cho máy chủ Next
-    const xff = headers().get('x-forwarded-for');
+    const xff = (await headers()).get('x-forwarded-for');
     try { res = await get(`/search?${qs}`, xff ? { 'x-forwarded-for': xff } : undefined); }
     catch { err = 'Không tìm được, vui lòng thử lại sau ít phút.'; }
   }
@@ -81,7 +82,7 @@ export default async function SearchPage({ searchParams }: { searchParams: SP })
           <div className="srch-sum">
             <span>
               <b>{res.total}</b> kết quả
-              {res.total > res.count && <> · hiển thị {res.count} kết quả mới nhất, hãy thu hẹp bộ lọc</>}
+              {res.total > res.count && <> · hiển thị {res.count} kết quả {q ? 'phù hợp' : 'mới'} nhất, hãy thu hẹp bộ lọc</>}
             </span>
             <span className="srch-chips">{chips.map((c) => <span key={c} className="srch-chip">{c}</span>)}</span>
           </div>

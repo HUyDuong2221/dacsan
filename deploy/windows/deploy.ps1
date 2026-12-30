@@ -2,7 +2,7 @@
 #
 # Cần cài sẵn:
 #   - Python 3.10–3.13  (khi cài chọn "Install for all users" và "Add to PATH")
-#   - Node.js 20        (bản cài .msi)
+#   - Node.js 20.9+     (bản cài .msi)
 #   - PostgreSQL 13 trở lên (bản cài EDB)
 #
 # Tạo database một lần trong "SQL Shell (psql)" (mật khẩu phải trùng POSTGRES_PASSWORD trong deploy\windows\.env):
@@ -77,6 +77,12 @@ SMTP_USER=
 SMTP_PASSWORD=
 SMTP_FROM=
 SMTP_SECURITY=starttls
+BACKUP_ALERT_EMAILS=
+ASSISTANT_ENABLED=false
+SEO_INDEXING=false
+SEARCH_RATE_LIMIT=60
+CHAT_RATE_LIMIT=30
+SUBMISSION_NOTIFY_EMAILS=
 
 CLAMAV_HOST=
 CLAMAV_FAIL_OPEN=false
@@ -129,7 +135,7 @@ foreach ($p in $PyBase, $NodeExe) {
         Stop-Deploy "'$p' nằm trong thư mục người dùng, tài khoản dịch vụ không đọc được. Hãy cài cho mọi người dùng (all users)."
     }
 }
-if ([int](& node -p "process.versions.node.split('.')[0]") -lt 18) { Stop-Deploy 'Cần Node.js 18 trở lên (khuyên dùng 20)' }
+if ([version](& node -p "process.versions.node") -lt [version]'20.9.0') { Stop-Deploy 'Cần Node.js 20.9 trở lên (khuyên dùng 22)' }
 
 # ---------- build frontend (bản đang chạy không bị ảnh hưởng) ----------
 Write-Step 'Build frontend'
@@ -199,6 +205,12 @@ $backendEnv = [ordered]@{
     SMTP_PASSWORD    = Get-Cfg 'SMTP_PASSWORD'
     SMTP_FROM        = Get-Cfg 'SMTP_FROM'
     SMTP_SECURITY    = Get-Cfg 'SMTP_SECURITY' 'starttls'
+    BACKUP_ALERT_EMAILS = Get-Cfg 'BACKUP_ALERT_EMAILS'
+    ASSISTANT_ENABLED = Get-Cfg 'ASSISTANT_ENABLED' 'false'
+    SEARCH_RATE_LIMIT = Get-Cfg 'SEARCH_RATE_LIMIT' '60'
+    CHAT_RATE_LIMIT = Get-Cfg 'CHAT_RATE_LIMIT' '30'
+    SEO_INDEXING = Get-Cfg 'SEO_INDEXING' 'false'
+    SUBMISSION_NOTIFY_EMAILS = Get-Cfg 'SUBMISSION_NOTIFY_EMAILS'
     SITE_URL         = Get-Cfg 'SITE_URL' "http://localhost:$WebPort"
     CLAMAV_HOST      = Get-Cfg 'CLAMAV_HOST'
     CLAMAV_FAIL_OPEN = Get-Cfg 'CLAMAV_FAIL_OPEN' 'false'

@@ -16,7 +16,7 @@ export function ArticleCard({ a }: { a: any }) {
     <Link href={`/articles/${a.slug}`} className="card">
       <div className="tag">{a.field}</div>
       <h3>{a.title}</h3>
-      <div className="meta">{a.author} · {a.page_label}</div>
+      <div className="meta">{[a.author, a.page_label].filter(Boolean).join(' · ')}</div>
     </Link>
   );
 }

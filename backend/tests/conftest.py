@@ -15,6 +15,8 @@ os.environ["ADMIN_EMAIL"] = "admin@test.vn"
 os.environ["ADMIN_PASSWORD"] = "secret-pass"
 os.environ["ALLOW_REGISTER"] = "true"  # test_10 kiểm tra luồng tự đăng ký
 os.environ["ALLOW_INSECURE_SECRETS"] = "false"  # compose dev đặt true, test_17 cần giá trị mặc định
+os.environ["ASSISTANT_ENABLED"] = "true"  # mặc định tắt; test_25 kiểm tra cả hai trạng thái
+os.environ["SEO_INDEXING"] = "true"  # mặc định tắt; test_29 kiểm tra cả hai trạng thái
 os.environ["REQUIRE_2FA"] = "false"  # admin dùng chung cho mọi test chưa bật 2FA; test_21 bật lại bằng monkeypatch
 
 import pytest  # noqa: E402

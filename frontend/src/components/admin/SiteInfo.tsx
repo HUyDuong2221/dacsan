@@ -7,7 +7,7 @@ import Scaled from './Scaled';
 import './site-info.css';
 
 // `fallback`: chữ website đang tự hiện khi cấu hình chưa có (khớp components/site/Footer.tsx), để form giống website.
-type Field = { key: string; label: string; help: string; placeholder: string; rows?: number; fallback?: string; wide?: boolean };
+type Field = { key: string; label: string; help: string; placeholder: string; rows?: number; fallback?: string; wide?: boolean; legacy?: boolean };
 
 const SECTIONS: { title: string; fields: Field[] }[] = [
   { title: 'Cơ quan', fields: [
@@ -20,10 +20,16 @@ const SECTIONS: { title: string; fields: Field[] }[] = [
     { key: 'editors', label: 'Biên tập', help: 'Mỗi người viết trên một dòng.', placeholder: 'Ví dụ: Trần Thị B', rows: 3, fallback: 'MAI ĐỨC LỘC – LÊ MINH HÙNG' },
   ] },
   { title: 'Liên hệ', fields: [
-    { key: 'contact', label: 'Địa chỉ, điện thoại, email', help: 'Mỗi thông tin viết trên một dòng (nhấn Enter để xuống dòng).', placeholder: 'Số nhà, đường, phường, thành phố\nĐiện thoại: …\nEmail: …', rows: 4, wide: true },
+    { key: 'address', label: 'Địa chỉ', help: 'Để trống thì không hiện dòng này.', placeholder: 'Số nhà, đường, phường, thành phố', wide: true },
+    { key: 'phone', label: 'Điện thoại', help: 'Để trống thì không hiện dòng này.', placeholder: 'Ví dụ: 0236 …' },
+    { key: 'email', label: 'Email', help: 'Để trống thì không hiện dòng này.', placeholder: 'Ví dụ: toasoan@…' },
+    { key: 'contact', label: 'Liên hệ (ô cũ)', help: 'Chỉ dùng khi cả ba ô trên để trống. Xóa nội dung ô này sau khi đã nhập ba ô trên.', placeholder: '', rows: 4, wide: true, legacy: true },
   ] },
   { title: 'Giấy phép và bản quyền', fields: [
-    { key: 'license', label: 'Giấy phép xuất bản', help: 'Hiện ở chân trang, cột Giấy phép.', placeholder: 'Giấy phép xuất bản số … do … cấp ngày …', rows: 3 },
+    { key: 'license_no', label: 'Số giấy phép xuất bản', help: 'Hiện ở chân trang, cột Giấy phép.', placeholder: 'Ví dụ: 12/GP-…' },
+    { key: 'license_authority', label: 'Cơ quan cấp', help: 'Để trống thì không nhắc tới.', placeholder: 'Ví dụ: Bộ …' },
+    { key: 'license_date', label: 'Ngày cấp', help: 'Để trống thì không nhắc tới.', placeholder: 'Ví dụ: 01/01/2023' },
+    { key: 'license', label: 'Giấy phép (ô cũ)', help: 'Chỉ dùng khi ba ô giấy phép ở trên để trống.', placeholder: '', rows: 3, legacy: true },
     { key: 'copyright', label: 'Ghi chú bản quyền', help: 'Hiện ở dòng cuối cùng của trang.', placeholder: 'Ví dụ: Nội dung theo giấy phép CC BY-NC 4.0', rows: 3 },
   ] },
   { title: 'Trang chủ', fields: [
@@ -99,7 +105,7 @@ export default function SiteInfo({ token, onAuthError }: { token: string; onAuth
         <section key={s.title} className="si-card">
           <h2>{s.title}</h2>
           <div className="si-fields">
-            {s.fields.map((f) => {
+            {s.fields.filter((f) => !f.legacy || saved[f.key]).map((f) => {
               const v = values[f.key] ?? '';
               const isChanged = v !== (saved[f.key] ?? '');
               const common = { id: `si-${f.key}`, className: 'input', value: v, placeholder: f.placeholder, 'aria-describedby': `si-${f.key}-help` };

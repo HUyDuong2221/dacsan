@@ -5,19 +5,22 @@ import { previewQS } from '@/lib/preview';
 import PdfReader, { type TocGroup } from '@/components/reader/PdfReader';
 import TrackView from '@/components/site/TrackView';
 
-type Props = { params: { slug: string }; searchParams: { page?: string } };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ page?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const d = await getOrNull(`/issues/${params.slug}${previewQS()}`);
+  const { slug } = await params;
+  const d = await getOrNull(`/issues/${slug}${await previewQS()}`);
   return { title: d ? `Đọc PDF ${d.issue.label}` : 'Không tìm thấy' };
 }
 
 // Trình đọc PDF toàn màn hình; ?page=N mở thẳng tới trang N.
 export default async function IssuePdf({ params, searchParams }: Props) {
-  const d = await getOrNull(`/issues/${params.slug}${previewQS()}`);
+  const { slug } = await params;
+  const query = await searchParams;
+  const d = await getOrNull(`/issues/${slug}${await previewQS()}`);
   if (!d || !d.issue.pdf_url) notFound();
   const { issue } = d;
-  const page = parseInt(searchParams.page || '', 10);
+  const page = parseInt(query.page || '', 10);
   // mục lục cho nút "Mục lục": số trong page_label ("tr. 9") là số trang của file PDF
   const item = (a: any) => ({ title: a.title, author: a.author || '', page: parseInt(String(a.page_label || '').replace(/\D/g, ''), 10) || 0 });
   const toc: TocGroup[] = [

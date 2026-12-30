@@ -25,7 +25,7 @@ deploy/
 
 | | Docker | Không dùng Docker |
 |---|---|---|
-| Cần cài sẵn | Docker | Python 3.10–3.13, Node.js 20, PostgreSQL 13+ |
+| Cần cài sẵn | Docker | Python 3.10–3.13, Node.js 20.9+, PostgreSQL 13+ |
 | Sao lưu | Tự chạy, xem và khôi phục trong trang quản trị | Cài bằng script `backup`, khôi phục bằng tay |
 | Quét mã độc | Có sẵn container ClamAV | Tự cài `clamd`, đặt `CLAMAV_HOST=127.0.0.1` |
 

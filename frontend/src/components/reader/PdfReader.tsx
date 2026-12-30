@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { track } from '@/lib/track';
 import './pdf-reader.css';
 
@@ -28,7 +28,7 @@ type Hit = { p: number; a: number; b: number };
 const normPart = (s: string) => s.normalize('NFC').toLocaleLowerCase('vi').replace(/\s/g, ' ');
 const normQuery = (s: string) => normPart(s.trim()).replace(/ +/g, ' ');
 
-const P: Record<string, JSX.Element> = {
+const P: Record<string, ReactElement> = {
   back: <path d="M19 12H5m6-6-6 6 6 6" />,
   side: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></>,
   toc: <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />,
@@ -78,8 +78,9 @@ export default function PdfReader({ src, title, meta, backHref, page = 0, toc = 
     let loaded: any = null;
     (async () => {
       try {
-        const pdfjs: any = await import('pdfjs-dist/legacy/build/pdf');
-        pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/legacy/build/pdf.worker.min.js', import.meta.url).toString();
+        const pdfjs: any = await import('pdfjs-dist/legacy/build/pdf.mjs');
+        // tệp do scripts/copy-pdf-worker.mjs chép vào public/; ?v để trình duyệt không dùng worker của bản cũ
+        pdfjs.GlobalWorkerOptions.workerSrc = `/pdf.worker.min.mjs?v=${pdfjs.version}`;
         loaded = await pdfjs.getDocument({ url: src, isEvalSupported: false }).promise;
         if (dead) return loaded.destroy();
         const list: Size[] = await Promise.all(
