@@ -1,0 +1,51 @@
+/* Chế độ đọc, vạch tiến độ, đọc tiếp (ReadingTools.tsx). */
+.rt-progress{position:fixed;inset:0 0 auto;height:3px;z-index:60;pointer-events:none}
+.rt-progress i{display:block;height:100%;transform-origin:0 50%;background:linear-gradient(90deg,#B5121B,#E6A817)}
+.rt-resume{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:58;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 110px);padding:9px 9px 9px 18px;border-radius:12px;background:#111A2E;color:#fff;font:500 14px/1.4 var(--sans);box-shadow:0 14px 34px rgba(17,26,46,.3)}
+.rt-resume button{min-height:36px;border:0;border-radius:8px;font:600 14px var(--sans);cursor:pointer}
+.rt-resume .go{padding:0 14px;background:#fff;color:#111A2E;white-space:nowrap}
+.rt-resume .x{width:36px;background:transparent;color:#fff}
+.rt-resume button:focus-visible{outline:3px solid #8FE1FF;outline-offset:2px}
+
+.rt-prefs{position:relative}
+.rt-btn{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 13px;border:1px solid var(--line);border-radius:8px;background:var(--card,#fff);color:var(--ink);font:600 13.5px var(--sans);white-space:nowrap;cursor:pointer}
+.rt-btn:hover,.rt-btn[aria-expanded=true]{border-color:var(--blue);color:var(--blue)}
+.rt-pop{position:absolute;left:0;top:44px;z-index:20;width:290px;max-width:calc(100vw - 32px);padding:14px;display:grid;gap:12px;border:1px solid var(--line);border-radius:12px;background:var(--card,#fff);color:var(--ink);box-shadow:0 18px 40px rgba(17,26,46,.18);font-family:var(--sans)}
+.rt-row{display:grid;gap:6px;font-size:13px;color:var(--mute)}
+.rt-seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.rt-seg button{height:38px;border:0;background:transparent;color:var(--ink);font:600 13.5px var(--sans);cursor:pointer}
+.rt-seg>*+*{border-left:1px solid var(--line)}
+.rt-seg button:hover{background:var(--soft,#F2F5FB)}
+.rt-seg button[aria-pressed=true]{background:var(--blue);color:var(--on-blue,#fff)}
+.rt-seg button:disabled{opacity:.4}
+.rt-seg output{display:flex;align-items:center;justify-content:center;font-size:13.5px;font-weight:600;color:var(--ink)}
+.rt-btn:focus-visible,.rt-seg button:focus-visible{outline:3px solid #8FE1FF;outline-offset:-3px}
+
+/* Màu nền khi đọc: đổi biến màu của khối đọc (.ar, .post) và nền trang */
+.ar[data-theme=sepia],.post[data-theme=sepia]{--ink:#3A2E1F;--ink2:#54452F;--mute:#6E5D45;--line:#DFD0B4;--soft:#EFE3CB;--card:#FBF3E2;--paper:#F6ECD8;--blue:#7A4212}
+.ar[data-theme=dark],.post[data-theme=dark]{--ink:#E8EAF0;--ink2:#C9CEDA;--mute:#A3ABBD;--line:#343D50;--soft:#242C3D;--card:#1C2433;--paper:#141A26;--blue:#9DBEFF;--on-blue:#141A26}
+body:has([data-theme=sepia]){background:#F6ECD8}
+body:has([data-theme=dark]){background:#141A26}
+body:has([data-theme=sepia]) .sci-bg,body:has([data-theme=dark]) .sci-bg{display:none}
+[data-theme=dark] .kicker{color:#FF9A93}
+[data-theme=dark] img{filter:brightness(.88)}
+
+.ar .au-links a,.post .au-links a{text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}
+.ar .au-links a:hover,.post .au-links a:hover{color:var(--blue);text-decoration-color:currentColor}
+
+@media(max-width:640px){.rt-resume{left:14px;bottom:14px;transform:none;max-width:calc(100vw - 84px);font-size:13.5px}}
+@media(prefers-reduced-motion:no-preference){.rt-resume{animation:rtUp .3s ease both}@keyframes rtUp{from{opacity:0;translate:0 10px}to{opacity:1;translate:none}}}
+
+/* In bài: chỉ còn nội dung, chữ đen trên nền trắng */
+@media print{
+  .rt-progress,.rt-resume,.v7h,.v7-foot,.bubbles,.chat,.sci-bg,.ar-bar,.ar-tools,.ar-side,.ar-pn,.ar-related,.ar-cite .ar-btn,.ar-cite .ar-seg,.post-tools,.post .crumb,.skip{display:none!important}
+  .ar,.post{--ink:#000;--ink2:#000;--mute:#333;--card:#fff;--paper:#fff}
+  body,.ar,.ar-head{background:#fff!important}
+  .ar-grid{display:block;padding:0}
+  .ar-main{max-width:none}
+  .body figure,.post-body figure{break-inside:avoid}
+  .body h2,.post-body h2,.post-body h3{break-after:avoid}
+}
+
+/* Điện thoại: thu nhỏ hai nút nổi ở trang đọc để đỡ che chữ */
+@media(max-width:640px){body:has(.ar,.post-read) .bubbles button{width:42px;height:42px}}

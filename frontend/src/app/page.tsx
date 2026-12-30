@@ -2,9 +2,13 @@ import { toTile } from '@/components/reader/IssueTile';
 import type { Metadata } from 'next';
 import { fmtDate, get } from '@/lib/api';
 import { parseHomeLayout } from '@/lib/homeLayout';
+import JsonLd from '@/components/site/JsonLd';
+import { ORG_NAME, SITE_NAME, absUrl, getSeo, pageMeta, periodical, publisher } from '@/lib/seo';
 import HomeV7, { type HomeProps } from './_home/HomeV7';
 
-export const metadata: Metadata = { title: 'Trang chủ' };
+export const generateMetadata = (): Promise<Metadata> => pageMeta({
+  title: SITE_NAME, fullTitle: true, path: '/', description: `Đọc trực tuyến ${SITE_NAME}, cơ quan của ${ORG_NAME}: các số đã phát hành, bài viết và tin hoạt động.`,
+});
 
 export default async function Home() {
   const [d, site, all, banners] = await Promise.all([
@@ -82,5 +86,16 @@ export default async function Home() {
     posts,
   };
 
-  return <HomeV7 {...props} />;
+  const base = (await getSeo())?.site_url;
+  return (
+    <>
+      <JsonLd graph={[
+        { '@type': 'WebSite', name: SITE_NAME, url: absUrl(base, '/'), inLanguage: 'vi', publisher: publisher(base),
+          potentialAction: { '@type': 'SearchAction', target: absUrl(base, '/search?q={search_term_string}'), 'query-input': 'required name=search_term_string' } },
+        { ...periodical(base, site.issn), publisher: publisher(base) },
+      ]} />
+      <h1 className="sr">{SITE_NAME}</h1>
+      <HomeV7 {...props} />
+    </>
+  );
 }

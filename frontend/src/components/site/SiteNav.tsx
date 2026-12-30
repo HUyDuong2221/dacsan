@@ -27,6 +27,7 @@ export default function SiteNav({ site, dateStr, latestLabel, previewPath, hasRe
   const path = previewPath || current;
   const [menu, setMenu] = useState(false);
   useEffect(() => setMenu(false), [path]);
+  const inner = path !== '/'; // trang trong: bỏ khối logo lớn, đưa logo nhỏ vào thanh menu để nội dung lên cao hơn
   const logo = site.logo_url || '/logo.png';
   // menu sửa ở admin: Giao diện › Menu điều hướng. Mục Nghiên cứu – Trao đổi tự ẩn khi chưa có bài (URL vẫn mở được).
   const NAV = toNav(visibleMenu(site.nav_menu).filter((m) => hasResearch || m.href !== '/research'));
@@ -43,22 +44,24 @@ export default function SiteNav({ site, dateStr, latestLabel, previewPath, hasRe
         </div>
       </div>
 
-      <header className="v7h v7-mast">
-        <div className="v7-w">
-          <Link href="/" className="v7-logo" aria-label={ALT}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={logo} alt={ALT} />
-          </Link>
-          <div className="v7-mast-meta">
-            {latestLabel && <><span className="nw">{latestLabel}</span><i className="hs">◆</i></>}
-            <span className="hs nw v7-mm-org">Cơ quan của Liên hiệp các Hội KH&amp;KT TP. Đà Nẵng</span>
-            <i className="hs">◆</i>
-            <span className="hs nw v7-mm-freq">Phát hành ba tháng một kỳ</span>
+      {!inner && (
+        <header className="v7h v7-mast">
+          <div className="v7-w">
+            <Link href="/" className="v7-logo" aria-label={ALT}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={logo} alt={ALT} />
+            </Link>
+            <div className="v7-mast-meta">
+              {latestLabel && <><span className="nw">{latestLabel}</span><i className="hs">◆</i></>}
+              <span className="hs nw v7-mm-org">Cơ quan của Liên hiệp các Hội KH&amp;KT TP. Đà Nẵng</span>
+              <i className="hs">◆</i>
+              <span className="hs nw v7-mm-freq">Phát hành ba tháng một kỳ</span>
+            </div>
           </div>
-        </div>
-      </header>
+        </header>
+      )}
 
-      <nav className="v7h v7-nav" aria-label="Điều hướng chính">
+      <nav className={`v7h v7-nav${inner ? ' v7-compact' : ''}`} aria-label="Điều hướng chính">
         <div className="v7-w">
           {/* Điện thoại: logo nằm cùng hàng với nút tìm kiếm và menu (thanh ngày và khối logo lớn được ẩn) */}
           <Link href="/" className="v7-nav-logo" aria-label={ALT}>

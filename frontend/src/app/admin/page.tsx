@@ -13,6 +13,7 @@ import HomeLayoutEditor from '@/components/admin/HomeLayoutEditor';
 import BannerAdmin from '@/components/admin/BannerAdmin';
 import StatsView from '@/components/admin/StatsView';
 import PdfArticleImport from '@/components/admin/PdfArticleImport';
+import AuthorSuggest from '@/components/admin/AuthorSuggest';
 import OutboxView from '@/components/admin/OutboxView';
 import BackupView from '@/components/admin/BackupView';
 import AuthScreen from '@/components/admin/AuthScreen';
@@ -321,6 +322,7 @@ export default function Admin() {
                 ) : cur.key === 'posts' ? (row) => (
                   row.published ? <a className="btn ghost sm" href={`/bai-viet/${row.slug}`} target="_blank" rel="noreferrer">Xem bài</a> : null
                 ) : undefined}
+                top={cur.key === 'authors' ? (openNew, version) => <AuthorSuggest token={token} version={version} onPick={openNew} onAuthError={sessionLost} /> : undefined}
                 formExtra={cur.key === 'posts' ? (edit, setEdit, remountEditor) => (
                   <PdfArticleImport token={token} edit={edit} setEdit={setEdit} remountEditor={remountEditor} onAuthError={sessionLost} />
                 ) : undefined}

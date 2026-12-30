@@ -49,12 +49,13 @@ export async function adm(path: string, token: string, init: RequestInit = {}) {
   return data;
 }
 
-export default function ResourceManager({ res, token, onAuthError, rowExtra, formExtra, query, defaults, onChanged }: { res: ResourceDef; token: string; onAuthError: () => void; rowExtra?: (row: any) => React.ReactNode; formExtra?: (edit: any, setEdit: (fn: (x: any) => any) => void, remountEditor: () => void) => React.ReactNode; query?: string; defaults?: Record<string, any>; onChanged?: () => void }) {
+export default function ResourceManager({ res, token, onAuthError, rowExtra, formExtra, query, defaults, onChanged, top }: { res: ResourceDef; token: string; onAuthError: () => void; rowExtra?: (row: any) => React.ReactNode; formExtra?: (edit: any, setEdit: (fn: (x: any) => any) => void, remountEditor: () => void) => React.ReactNode; query?: string; defaults?: Record<string, any>; onChanged?: () => void; top?: (openNew: (row: any) => void, version: number) => React.ReactNode /* khung trên bảng, ẩn khi đang mở form; version đổi sau mỗi lần tải lại danh sách */ }) {
   const [rows, setRows] = useState<any[]>([]);
   const [opts, setOpts] = useState<Record<string, { value: string; label: string }[]>>({});
   const [edit, setEdit] = useState<any | null>(null);
   const [rv, setRv] = useState(0); // đổi để dựng lại trình soạn thảo khi nội dung được đổ vào từ bên ngoài (formExtra)
   const [filter, setFilter] = useState('');
+  const [version, setVersion] = useState(0);
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
   const formRef = useRef<HTMLFormElement>(null);
@@ -111,7 +112,7 @@ export default function ResourceManager({ res, token, onAuthError, rowExtra, for
   const load = useCallback(async () => {
     try {
       const list = await adm(`/${res.key}${query ? `?${query}` : ''}`, token);
-      setRows(list); setErr('');
+      setRows(list); setErr(''); setVersion((v) => v + 1);
       const want = query ? '' : readParam('sua'); // mở thẳng một mục từ trang Việc cần làm: ?sua=<id>
       const row = want && !res.readonly && list.find((r: any) => String(r.id) === want);
       if (want) setParams({ sua: '' });
@@ -211,6 +212,8 @@ export default function ResourceManager({ res, token, onAuthError, rowExtra, for
       </div>
       {err && <div className="err" role="alert">{err}</div>}
       {msg && <div className="ok" role="status">{msg}</div>}
+
+      {top && !edit && top((row) => openForm({ ...blank(), ...row }), version)}
 
       {edit && (
         <form className="form" onSubmit={save} ref={formRef} style={{ scrollMarginTop: 80 }}>

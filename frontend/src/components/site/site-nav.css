@@ -88,3 +88,14 @@
   body .body h2,body .leadbox{scroll-margin-top:118px}
   body .post-body h2,body .post-body h3,body .post-body h4{scroll-margin-top:98px}
 }
+/* Trang trong trên máy tính: logo nhỏ nằm trong thanh menu, thay khối logo lớn của trang chủ */
+@media(min-width:721px){
+  .v7h.v7-compact .v7-nav-logo{display:block;flex:none}
+  .v7h.v7-compact .v7-nav-logo img{display:block;height:38px;width:auto}
+}
+@media(min-width:961px){
+  body:has(.v7-compact){--v7-navh:66px}
+  .v7h.v7-compact>.v7-w{min-height:65px}
+  .v7h.v7-compact .v7-nav-logo img{height:54px}
+  .v7h.v7-compact .v7-links{flex-wrap:nowrap}
+}

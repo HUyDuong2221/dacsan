@@ -55,3 +55,9 @@
 .vh em{display:block;color:var(--c-mute);font-style:normal}
 /* thông báo luôn thấy được khi thao tác ở cuối hộp thoại dài */
 .wf-flash{position:sticky;top:0;z-index:3;padding:4px 0;background:var(--bg)}
+
+/* Tên tác giả chưa có hồ sơ (AuthorSuggest) */
+.au-sug{margin:0 0 18px;padding:16px 18px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.au-sug h3{font-size:16px}
+.au-sug p{margin:4px 0 12px}
+.au-sug div{display:flex;flex-wrap:wrap;gap:8px}

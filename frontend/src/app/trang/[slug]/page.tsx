@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { fmtDate, getOrNull } from '@/lib/api';
 import PdfReader from '@/components/reader/PdfReader';
+import { pageMeta } from '@/lib/seo';
+import { plainExcerpt } from '@/lib/body';
 import '@/components/site/listing.css';
 
 type Props = { params: Promise<{ slug: string }> };
@@ -15,7 +17,8 @@ async function load(slug: string) {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const p = await load(slug);
-  return { title: p ? p.title : 'Không tìm thấy' };
+  if (!p) return { title: 'Không tìm thấy' };
+  return pageMeta({ title: p.title, description: plainExcerpt(p.content) || p.title, path: `/trang/${p.slug}` });
 }
 
 // Nhãn nút tải theo đuôi tệp đính kèm

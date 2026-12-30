@@ -1,7 +1,7 @@
 /* ===== Khu quản trị (theo thiết kế frontend/design/menu-quan-tri) =====
-   Màu: navy #0B2F5E, nhấn #0B4F9C, vàng #E0A23B. Font: Noto Serif (tiêu đề), Be Vietnam Pro (nội dung). */
+   Màu: navy #0B2F5E, nhấn #0B4F9C, vàng #E0A23B. Font: Source Serif 4 (tiêu đề), Be Vietnam Pro (nội dung). */
 .adm-root,.adm-main{--a-navy:#0B2F5E;--a-navy2:#092650;--a-accent:#0B4F9C;--a-gold:#E0A23B;--a-ink:#1B2433;--a-mute:#5A6577;--a-line:#DCE5F0;--a-line2:#C9D6E6;--a-soft:#F1F5FA;--a-focus:#8FE1FF;font-family:'Be Vietnam Pro',system-ui,sans-serif;color:var(--a-ink)}
-.adm-root .serif{font-family:'Noto Serif',Georgia,serif}
+.adm-root .serif{font-family:var(--serif)}
 /* ẩn menu, chân trang và nền trang trí của site trong khu quản trị */
 body:has(.adm-root) header,body:has(.adm-root) footer,body:has(.adm-root) .v7h,body:has(.adm-root) .sci-bg{display:none}
 body:has(.adm-root){background:#F4F7FB}
@@ -71,7 +71,7 @@ body:has(.adm-root){background:#F4F7FB}
 .adm-crumb{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--a-mute)}
 .adm-crumb b{color:var(--a-navy);font-weight:600}
 .adm-head{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin:10px 0 22px;animation:adm-in .5s ease both}
-.adm-head h1{margin:0;font-family:'Noto Serif',Georgia,serif;font-size:30px;font-weight:700;color:var(--a-navy)}
+.adm-head h1{margin:0;font-family:var(--serif);font-size:30px;font-weight:700;color:var(--a-navy)}
 .adm-body{animation:adm-in .5s ease .1s both}
 
 /* ---- CRUD (ResourceManager, SubmissionsManager, IssueToc...) theo cùng bảng màu ---- */
@@ -107,7 +107,7 @@ body:has(.adm-root){background:#F4F7FB}
 .adm-main .ok{background:#E3F4EA;border:1px solid #bfe0cf;border-left:4px solid #15603A;color:#15603A}
 /* form */
 .adm-main .form{background:#fff;border:1px solid var(--c-line);border-top:3px solid var(--c-accent);border-radius:var(--r-card);box-shadow:0 8px 24px rgba(11,47,94,.08);padding:26px;margin-bottom:22px;gap:18px 20px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));animation:adm-in .4s ease both}
-.adm-main .form h3{margin:0;padding-bottom:12px;border-bottom:1px solid var(--c-line);color:var(--c-navy);font-family:'Noto Serif',Georgia,serif;font-size:22px}
+.adm-main .form h3{margin:0;padding-bottom:12px;border-bottom:1px solid var(--c-line);color:var(--c-navy);font-family:var(--serif);font-size:22px}
 .adm-main .form label,.adm-main .form .fld{display:flex;flex-direction:column;font-size:14px;font-weight:600;color:var(--a-ink);gap:7px}
 .adm-main .rte-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:8px}
 .adm-main .rte-ok,.adm-main .rte-err{font-size:14px;font-weight:600}
@@ -183,7 +183,7 @@ body:has(.adm-root){background:#F4F7FB}
 .adm-main .st-date{display:flex;flex-direction:row!important;align-items:center;gap:8px!important;font-weight:600}
 .adm-main .st-date .input{width:auto;min-height:38px}
 .adm-main .st-period{margin:0 0 6px}
-.adm-main .st-h{margin:22px 0 12px;color:var(--c-navy);font-family:'Noto Serif',Georgia,serif;font-size:21px}
+.adm-main .st-h{margin:22px 0 12px;color:var(--c-navy);font-family:var(--serif);font-size:21px}
 .adm-main .st-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px}
 .adm-main .st-tile{display:flex;flex-direction:column;gap:4px;padding:16px 18px;background:#fff;border:1px solid var(--c-line);border-radius:var(--r-card);box-shadow:0 4px 14px rgba(11,47,94,.05)}
 .adm-main .st-tl{font-size:13px;font-weight:600;color:var(--c-mute)}
@@ -223,7 +223,7 @@ body:has(.adm-root){background:#F4F7FB}
 .acc-cols>#acc-pw{animation:adm-in .3s ease both}
 .acc-card{display:grid;gap:18px;background:#fff;border:1px solid var(--c-line);border-radius:var(--r-card);box-shadow:0 8px 24px rgba(11,47,94,.07);padding:26px;transition:box-shadow .2s,transform .2s}
 .acc-card:hover{box-shadow:0 12px 30px rgba(11,47,94,.11)}
-.acc-ch h2{margin:0;font-family:'Noto Serif',Georgia,serif;font-size:21px;color:var(--c-navy)}
+.acc-ch h2{margin:0;font-family:var(--serif);font-size:21px;color:var(--c-navy)}
 .acc-ch p{margin:4px 0 0;font-size:14px;color:var(--c-mute)}
 .acc-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .acc-grid.one{grid-template-columns:1fr}

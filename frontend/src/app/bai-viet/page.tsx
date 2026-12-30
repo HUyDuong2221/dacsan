@@ -1,9 +1,12 @@
 import type { Metadata } from 'next';
+import { pageMeta } from '@/lib/seo';
 import Link from 'next/link';
 import { fmtDate, get } from '@/lib/api';
 import './post.css';
 
-export const metadata: Metadata = { title: 'Bài viết' };
+export const generateMetadata = (): Promise<Metadata> => pageMeta({
+  title: 'Bài viết', path: '/bai-viet', description: 'Các bài viết của Đặc san Khoa học và Phát triển thành phố Đà Nẵng, đọc trực tiếp trên website.',
+});
 
 // Bài viết độc lập đã công bố (soạn ở Nội dung › Bài viết, hoặc tạo từ PDF ở Nội dung › Tạo bài từ PDF), mới nhất trước.
 export default async function Posts() {

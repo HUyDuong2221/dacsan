@@ -6,3 +6,9 @@
 .srch .srch-chip{display:inline-flex;align-items:center;height:28px;padding:0 12px;border:1px solid var(--line2);border-radius:14px;background:#f5f8fe;color:var(--ink);font-size:13.5px}
 @media(max-width:900px){.srch .srch-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.srch .srch-form{grid-template-columns:1fr}}
+
+.srch-au{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 20px}
+.srch-au a{display:grid;gap:2px;padding:14px 18px;border:1px solid var(--line2);border-radius:var(--r-sm);background:#fff;color:var(--ink)}
+.srch-au a:hover{border-color:var(--blue);text-decoration:none}
+.srch-au span{font-size:13.5px;color:var(--blue)}
+.srch mark{padding:0 .08em;border-radius:3px;background:#FFE9A8;color:inherit}
