@@ -9,10 +9,19 @@ import { get } from '@/lib/api';
 import type { MaintenanceState } from '@/lib/maintenance';
 import { latestIssueLabel, viDate } from '@/lib/siteHeader';
 
-export const metadata: Metadata = {
-  title: { default: 'Đặc san Khoa học & Phát triển thành phố Đà Nẵng', template: '%s · Đặc san KH&PT Đà Nẵng' },
-  description: 'Đặc san Khoa học & Phát triển của Liên hiệp các Hội Khoa học và Kỹ thuật thành phố Đà Nẵng – đọc toàn văn trực tuyến.',
-};
+const SITE_NAME = 'Đặc san Khoa học & Phát triển thành phố Đà Nẵng';
+const SITE_DESC = 'Đặc san Khoa học & Phát triển của Liên hiệp các Hội Khoa học và Kỹ thuật thành phố Đà Nẵng – đọc toàn văn trực tuyến.';
+
+export async function generateMetadata(): Promise<Metadata> {
+  // địa chỉ công khai (SITE_URL của backend) để ảnh và liên kết trong thẻ chia sẻ là đường dẫn đầy đủ
+  const seo = await get<{ site_url: string }>('/seo').catch(() => null);
+  return {
+    ...(seo?.site_url ? { metadataBase: new URL(seo.site_url) } : {}),
+    title: { default: SITE_NAME, template: '%s · Đặc san KH&PT Đà Nẵng' },
+    description: SITE_DESC,
+    openGraph: { type: 'website', locale: 'vi_VN', siteName: SITE_NAME, images: ['/logo.png'] },
+  };
+}
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#FFFFFF' };
 

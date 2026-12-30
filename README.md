@@ -63,4 +63,4 @@ cd frontend && npm install && npm run typecheck && npm run build
 - Backend từ chối khởi động khi `JWT_SECRET`, `ADMIN_PASSWORD` hoặc `POSTGRES_PASSWORD` còn là giá trị mặc định/mẫu (hoặc `JWT_SECRET` ngắn hơn 32 ký tự). Riêng compose dev đặt `ALLOW_INSECURE_SECRETS=true` để chạy được với giá trị mẫu.
 - Xác thực hai lớp (TOTP), bật ở "Tài khoản của tôi". **Bắt buộc** với tài khoản có quyền nhạy cảm (quản lý người dùng, vai trò, sao lưu, hộp thư đi, cấu hình SMTP; vai trò Quản trị viên có tất cả): chưa bật thì sau khi đăng nhập chỉ thấy màn hình cài 2FA, API trả 403, và không tắt được 2FA. Các tài khoản khác tùy chọn. Tắt việc bắt buộc bằng `REQUIRE_2FA=false` (không khuyến nghị). Mất điện thoại và mã dự phòng: người có quyền quản lý người dùng bấm "Tắt 2FA" ở dòng người dùng; không còn ai đăng nhập được thì chạy `docker compose exec backend python -m app.services.totp reset <email>`. Đổi `JWT_SECRET` làm hỏng 2FA đã cài của mọi người.
 - Chatbot là tra cứu theo từ khóa, chưa dùng LLM.
-- Chưa có HTTPS/reverse proxy, CI.
+- HTTPS có ở bản production (Caddy, `docker-compose.production.yml`); bản máy chủ thử nghiệm cần reverse proxy phía trước. Chưa có CI.

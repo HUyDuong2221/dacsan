@@ -392,7 +392,8 @@ EMAIL_STATUSES = {"pending": "Đang chờ gửi", "sent": "Đã gửi", "failed"
 EMAIL_KINDS = {
     "reset_password": "Đặt lại mật khẩu", "register_admin": "Báo có đăng ký tài khoản", "account_approved": "Tài khoản được duyệt",
     "subscribe_confirm": "Xác nhận đăng ký nhận tin", "new_issue": "Thư báo số mới", "test": "Thư thử",
-    "submission_reply": "Phản hồi bài gửi",
+    "submission_reply": "Phản hồi bài gửi", "submission_received": "Xác nhận đã nhận bài gửi",
+    "submission_new": "Báo có bài gửi mới",
 }
 
 

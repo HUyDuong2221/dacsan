@@ -16,7 +16,7 @@ export default async function Issues() {
   // "Trong số này": mục lục của số mới nhất, nhóm theo chuyên mục.
   const toc = latest ? await get(`/issues/${latest.slug}`).catch(() => null) : null;
   const groups: any[] = toc?.groups || [];
-  const totalArticles = issues.reduce((n, i) => n + (i.article_count || 0), 0);
+  const totalArticles: number = d.article_total ?? issues.reduce((n, i) => n + (i.article_count || 0), 0);
 
   return (
     <div className="wrap page iss">

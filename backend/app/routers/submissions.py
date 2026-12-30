@@ -48,6 +48,7 @@ def add_history(s: Submission, to_status: str, note: str, user: User | None = No
 @public_router.post("/submissions", status_code=201)
 async def submit(
     request: Request,
+    bg: BackgroundTasks,
     name: str = Form(...),
     email: str = Form(...),
     title: str = Form(...),
@@ -106,9 +107,32 @@ async def submit(
     )
     sub.history.append(SubmissionHistory(from_status=None, to_status="new", note="Tác giả gửi bài"))
     db.add(sub)
+    db.flush()
+    ids = _queue_new_submission(db, sub)
     db.commit()
     submit_limiter.record(ip)
-    return {"code": code}
+    bg.add_task(mailer.deliver, ids)
+    return {"code": code, "emailed": mailer.configured(db)}
+
+
+def _queue_new_submission(db: Session, sub: Submission) -> list[int]:
+    """Thư xác nhận cho tác giả và thư báo cho những người xử lý được bài gửi.
+
+    Thư cho tác giả KHÔNG chứa họ tên hay tiêu đề: địa chỉ nhận do người gửi tự nhập, chép nội dung của họ vào thư
+    thì biểu mẫu thành công cụ gửi thư rác tới người khác."""
+    text, page = mailer.render(db, "Đã nhận bản thảo của bạn", [
+        "Cảm ơn bạn đã gửi bài cho Đặc san. Ban biên tập sẽ xem xét và phản hồi qua email này.",
+        f"Mã tra cứu: {sub.code}",
+        "Nếu bạn không gửi bài nào, vui lòng bỏ qua thư này.",
+    ], ("Tra cứu bài gửi", mailer.site_url("/gui-bai/theo-doi")))
+    ids = [mailer.queue(db, sub.email, f"Đã nhận bản thảo (mã {sub.code})", text, "submission_received", page).id]
+    editors = [u for u in db.scalars(select(User).where(User.is_active.is_(True), User.pending.is_(False)))
+               if u.can("submissions.decide")]
+    text, page = mailer.render(db, "Có bài gửi mới", [
+        f"{sub.name} ({sub.email}) vừa gửi bài: {sub.title}", f"Mã tra cứu: {sub.code}",
+    ], ("Mở trang quản trị", mailer.site_url("/admin")))
+    ids += [mailer.queue(db, u.email, f"Bài gửi mới: {sub.title[:150]}", text, "submission_new", page).id for u in editors]
+    return ids
 
 
 class TrackIn(BaseModel):

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 
 type Msg = { from: 'u' | 'b'; text: string; link?: string | null; articles?: any[] };
-const CHIPS = ['Bài trong số 17', 'Tìm theo tác giả', 'Thể lệ gửi bài'];
+const CHIPS = ['Bài trong số mới nhất', 'Chuyển đổi số', 'Thể lệ gửi bài'];
 
 export default function ChatWidget() {
   const [open, setOpen] = useState(false);
