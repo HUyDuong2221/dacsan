@@ -4,30 +4,50 @@ crud(model, prefix, order, ...) trả về một APIRouter với GET (danh sách
 read=/write=/remove= là danh sách khóa quyền (app/permissions.py), chỉ cần có một trong số đó.
 coerce() đổi kiểu và kiểm tra trường bắt buộc; prepare= sinh trường dẫn xuất; guard= (khi tạo/sửa) và
 delete_guard= (khi xóa) kiểm tra quyền theo dữ liệu;
+versions= là các trường nội dung được giữ lịch sử: mỗi lần sửa làm đổi một trong số đó thì bản cũ vào content_versions
+(tối đa KEEP_VERSIONS bản mỗi mục), xem ở GET /{id}/versions. Khôi phục = giao diện nạp bản cũ vào form rồi lưu như thường,
+nên mọi kiểm tra quyền và làm sạch HTML vẫn áp dụng;
 after(db, obj, request, bg) chạy sau khi tạo/sửa thành công (ví dụ tự gửi thư báo khi công bố số).
 Mỗi thao tác ghi tên đối tượng vào nhật ký hoạt động (audit.note).
 """
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
-from sqlalchemy import select
+from sqlalchemy import delete as sql_delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..models import User
+from ..models import ContentVersion, User
 from ..security import require
 from ..services import audit
 from ..services.util import slugify
 
 READONLY = {"id", "created_at", "updated_at"}
+KEEP_VERSIONS = 30
+VN = timezone(timedelta(hours=7))
+
+
+def iso(v: date | datetime) -> str:
+    if isinstance(v, datetime) and v.tzinfo is None:  # SQLite trả giờ UTC không kèm múi giờ
+        v = v.replace(tzinfo=timezone.utc)
+    return v.isoformat()
+
+
+def parse_datetime(v, name: str = "") -> datetime:
+    """Chuỗi ISO -> giờ UTC; không ghi múi giờ thì hiểu là giờ Việt Nam."""
+    try:
+        d = v if isinstance(v, datetime) else datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+    except ValueError:
+        raise HTTPException(422, f"Thời gian không hợp lệ: {name}")
+    return (d if d.tzinfo else d.replace(tzinfo=VN)).astimezone(timezone.utc)
 
 
 def to_dict(obj) -> dict:
     out = {}
     for c in obj.__table__.columns:
         v = getattr(obj, c.name)
-        out[c.name] = v.isoformat() if isinstance(v, (date, datetime)) else v
+        out[c.name] = iso(v) if isinstance(v, (date, datetime)) else v
     return out
 
 
@@ -52,6 +72,8 @@ def coerce(model, data: dict, partial: bool) -> dict:
                 raise HTTPException(422, f"Thiếu trường: {c.name}")
             if not c.nullable:
                 continue
+        elif pt is datetime:
+            v = parse_datetime(v, c.name)
         elif pt is date:
             try:
                 v = date.fromisoformat(str(v)[:10])
@@ -70,9 +92,22 @@ def coerce(model, data: dict, partial: bool) -> dict:
     return out
 
 
+def _versions(entity: str, obj_id: int):
+    return select(ContentVersion).where(ContentVersion.entity == entity, ContentVersion.entity_id == obj_id).order_by(ContentVersion.id.desc())
+
+
+def keep_version(db: Session, entity: str, obj_id: int, data: dict, user: User) -> None:
+    """Lưu bản cũ (cùng transaction với lần sửa) và bỏ các bản quá cũ."""
+    db.add(ContentVersion(entity=entity, entity_id=obj_id, data=data, user_name=(user.full_name or user.email)[:255]))
+    db.flush()
+    for v in db.scalars(_versions(entity, obj_id).offset(KEEP_VERSIONS)):
+        db.delete(v)
+
+
 def crud(model, prefix: str, order, *, read, write, remove=None, slug_from: str | None = None, prepare=None,
-         guard=None, delete_guard=None, after=None):
+         guard=None, delete_guard=None, after=None, versions: tuple[str, ...] = ()):
     remove = remove or write
+    entity = prefix.strip("/")
     r = APIRouter(prefix=prefix)
 
     def unique_slug(db: Session, base: str, exclude_id: int | None = None) -> str:
@@ -127,8 +162,11 @@ def crud(model, prefix: str, order, *, read, write, remove=None, slug_from: str 
             guard(user, db, data, obj)
         if prepare:
             prepare(data, obj)
+        old = to_dict(obj) if versions else {}
         for k, v in coerce(model, data, partial=True).items():
             setattr(obj, k, v)
+        if any((old[k] or "") != (getattr(obj, k) or "") for k in versions):
+            keep_version(db, entity, obj_id, {k: old[k] for k in versions}, user)
         if slug_from and not obj.slug:
             obj.slug = unique_slug(db, getattr(obj, slug_from), obj.id)
         elif slug_from and data.get("slug") and data["slug"] != obj.slug:
@@ -152,6 +190,22 @@ def crud(model, prefix: str, order, *, read, write, remove=None, slug_from: str 
             delete_guard(user, db, obj)
         audit.note(request, audit.display_name(obj))
         db.delete(obj)
+        if versions:
+            db.execute(sql_delete(ContentVersion).where(ContentVersion.entity == entity, ContentVersion.entity_id == obj_id))
         db.commit()
+
+    if versions:
+        @r.get("/{obj_id}/versions", dependencies=[Depends(require(*write))])
+        def list_versions(obj_id: int, db: Session = Depends(get_db)):
+            """Các bản cũ, mới nhất trước (không kèm nội dung)."""
+            return [{"id": v.id, "title": v.data.get("title") or "", "replaced_by": v.user_name, "replaced_at": iso(v.created_at)}
+                    for v in db.scalars(_versions(entity, obj_id))]
+
+        @r.get("/{obj_id}/versions/{vid}", dependencies=[Depends(require(*write))])
+        def get_version(obj_id: int, vid: int, db: Session = Depends(get_db)):
+            v = db.get(ContentVersion, vid)
+            if not v or v.entity != entity or v.entity_id != obj_id:
+                raise HTTPException(404, "Không tìm thấy phiên bản")
+            return {"id": v.id, "data": v.data, "replaced_by": v.user_name, "replaced_at": iso(v.created_at)}
 
     return r

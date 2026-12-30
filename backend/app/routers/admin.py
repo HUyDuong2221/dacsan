@@ -1,6 +1,6 @@
 """Các mục quản trị nội dung dùng factory CRUD (routers/crud.py), cùng vài thao tác riêng của chúng:
 gộp chuyên mục, danh sách đăng ký nhận tin, liên kết xem trước số chưa công bố."""
-from datetime import date
+from datetime import date, datetime, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel
@@ -13,15 +13,31 @@ from ..models import (BANNER_POSITIONS, Activity, ActivityType, Banner, Field, I
 from ..security import make_preview_token, require
 from ..services import audit, mailer, newsletter
 from ..services.sanitize import clean_html
-from .crud import crud
+from .crud import crud, iso, parse_datetime
 from .media import pdf_page_count
 
 router = APIRouter()
 
 
+def prepare_schedule(data: dict, existing) -> None:
+    """Hẹn giờ công bố (publish_at): phải ở tương lai. Đang công bố, hoặc công bố ngay, thì không còn lịch hẹn."""
+    published = data["published"] if "published" in data else bool(existing and existing.published)
+    if published:
+        data["publish_at"] = None
+        return
+    if not data.get("publish_at"):
+        return
+    when = parse_datetime(data["publish_at"], "publish_at")
+    kept = existing is not None and existing.publish_at is not None and iso(existing.publish_at) == iso(when)
+    if when <= datetime.now(timezone.utc) and not kept:
+        raise HTTPException(422, "Giờ hẹn công bố phải ở tương lai")
+    data["publish_at"] = when
+
+
 def prepare_issue(data: dict, existing: Issue | None) -> None:
     """Nhãn ("Số 17 (6-2026)") và năm tự sinh từ Số đặc san + Ngày đăng, không nhập tay.
     Số trang để trống thì tự đếm từ file PDF."""
+    prepare_schedule(data, existing)
     if data.get("page_count") in (None, "") and ("page_count" in data or "pdf_url" in data or existing is None):
         pdf = data.get("pdf_url", existing.pdf_url if existing else None)
         n_pages = pdf_page_count(pdf)
@@ -65,6 +81,8 @@ def guard_entry(user: User, db: Session, data: dict, obj: TocEntry | None) -> No
         issue = db.get(Issue, i)
         if issue and issue.published:
             raise HTTPException(403, "Số này đã công bố, bạn không có quyền sửa mục lục của số đã công bố")
+        if issue and issue.publish_at:
+            raise HTTPException(403, "Số này đã hẹn giờ công bố, cần quyền Công bố để sửa mục lục")
 
 
 def delete_guard_entry(user: User, db: Session, obj: TocEntry) -> None:
@@ -78,7 +96,9 @@ def publish_guard(permission: str, what: str) -> dict:
             return
         if obj is not None and obj.published:
             raise HTTPException(403, f"{what} đã công bố, cần quyền Công bố để sửa hoặc xóa")
-        if data.get("published"):
+        if obj is not None and obj.publish_at:  # sửa bài đã hẹn giờ = quyết định nội dung sẽ tự lên trang
+            raise HTTPException(403, f"{what} đã hẹn giờ công bố, cần quyền Công bố để sửa hoặc xóa")
+        if data.get("published") or data.get("publish_at"):
             raise HTTPException(403, f"Bạn không có quyền công bố {what.lower()}")
 
     def delete_guard(user: User, db: Session, obj) -> None:
@@ -121,6 +141,7 @@ def prepare_page(data: dict, existing: Page | None) -> None:
 def prepare_post(data: dict, existing: Post | None) -> None:
     """Tiêu đề bắt buộc; bài mới chưa có ngày đăng thì lấy ngày hôm nay. Nội dung HTML được làm sạch."""
     sanitize_fields("body")(data, existing)
+    prepare_schedule(data, existing)
     if existing is None or "title" in data:
         data["title"] = " ".join(str(data.get("title") or "").split())
         if not data["title"]:
@@ -193,22 +214,26 @@ def prepare_banner(data: dict, existing: Banner | None) -> None:
 router.include_router(crud(Issue, "/issues", [Issue.number.desc()], slug_from="label", prepare=prepare_issue,
                            after=after_issue, read=("issues.manage", "toc.edit", "submissions.decide", "spotlights.manage"),
                            write=("issues.manage",), remove=("issues.delete",),
+                           versions=("title", "theme", "summary", "cover_url", "pdf_url"),
                            **publish_guard("issues.publish", "Số đặc san")))
 router.include_router(crud(TocEntry, "/toc-entries", [TocEntry.issue_id.desc(), TocEntry.sort_order, TocEntry.id], slug_from="title",
                            read=("toc.edit",), write=("toc.edit",), remove=("issues.delete",),
-                           guard=guard_entry, delete_guard=delete_guard_entry))
+                           guard=guard_entry, delete_guard=delete_guard_entry,
+                           versions=("title", "author", "page_label", "field_id", "lead", "body", "hero_excerpt")))
 router.include_router(crud(Post, "/posts", [Post.published_at.desc().nullslast(), Post.id.desc()], slug_from="title",
                            prepare=prepare_post, read=("posts.manage", "spotlights.manage"), write=("posts.manage",),
-                           remove=("posts.delete",), **publish_guard("posts.publish", "Bài viết")))
+                           remove=("posts.delete",), versions=("title", "author", "cover_url", "body"), **publish_guard("posts.publish", "Bài viết")))
 router.include_router(crud(Field, "/fields", [Field.sort_order, Field.id], guard=guard_field,
                            read=("fields.manage", "issues.manage", "toc.edit", "submissions.view"), write=("fields.manage",)))
 router.include_router(crud(Activity, "/activities", [Activity.event_date.desc().nullslast()], prepare=prepare_activity,
-                           read=("activities.manage", "spotlights.manage"), write=("activities.manage",)))
+                           read=("activities.manage", "spotlights.manage"), write=("activities.manage",),
+                           versions=("title", "kind", "event_date", "url", "content", "attachment_url")))
 router.include_router(crud(ActivityType, "/activity-types", [ActivityType.sort_order, ActivityType.id],
                            read=("activities.manage",), write=("activities.manage",)))
 router.include_router(crud(Setting, "/settings", [Setting.key], read=("appearance.manage",), write=("appearance.manage",)))
 router.include_router(crud(Page, "/pages", [Page.sort_order, Page.id], slug_from="title", prepare=prepare_page,
-                           read=("pages.manage", "spotlights.manage", "appearance.manage"), write=("pages.manage",)))
+                           read=("pages.manage", "spotlights.manage", "appearance.manage"), write=("pages.manage",),
+                           versions=("title", "content", "attachment_url")))
 router.include_router(crud(Spotlight, "/spotlights", [Spotlight.sort_order, Spotlight.id], guard=guard_spotlight,
                            read=("spotlights.manage",), write=("spotlights.manage",)))
 router.include_router(crud(Banner, "/banners", [Banner.position, Banner.sort_order, Banner.id], prepare=prepare_banner,

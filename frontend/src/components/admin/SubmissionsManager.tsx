@@ -1,18 +1,25 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { adm } from './ResourceManager';
 import Portal from '../ui/Portal';
 import type { Can } from './resources';
+import { fmtDT } from './datetime';
+import { readParam, setParams } from './adminUrl';
+import { DecisionPanel, HistoryPanel, ReviewPanel, TocPanel } from './SubmissionWorkflow';
+import './workflow.css';
 
-const COLOR: Record<string, string> = { new: '#b26a00', replied: '#0e7a4b' };
+const COLOR: Record<string, string> = { new: '#b26a00', replied: '#0e7a4b', reviewing: '#0B4F9C', in_review: '#5b3fa8', approved: '#0a6f80', revision: '#b26a00', accepted: '#0e7a4b', rejected: '#c8372d' };
+const STATUSES: [string, string][] = [['new', 'Mới nhận'], ['replied', 'Đã phản hồi'], ['reviewing', 'Đang xét duyệt'], ['in_review', 'Phân công phản biện'], ['revision', 'Yêu cầu sửa'], ['approved', 'Chấp nhận'], ['accepted', 'Đã nhận đăng'], ['rejected', 'Từ chối']];
+const CLOSED = ['accepted', 'rejected'];
+// bộ lọc theo việc cần làm (trùng khóa với API /dashboard)
+const TODO: [string, string, (s: any) => boolean][] = [
+  ['overdue', 'Có phản biện quá hạn', (s) => s.reviews.overdue > 0 && !CLOSED.includes(s.status)],
+  ['ready', 'Đủ đánh giá, chờ quyết định', (s) => s.reviews.ready],
+  ['no_toc', 'Nhận đăng, chưa vào mục lục', (s) => s.status === 'accepted' && !s.toc_entry],
+];
+const STEP = 30;
+const fold = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
 const MAIL_COLOR: Record<string, string> = { sent: '#0e7a4b', pending: '#0B4F9C', failed: '#c8372d', unconfigured: '#b26a00' };
-
-function fmtDT(iso?: string | null) {
-  if (!iso) return '—';
-  const t = new Date(iso);
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${p(t.getDate())}/${p(t.getMonth() + 1)}/${t.getFullYear()} ${p(t.getHours())}:${p(t.getMinutes())}`;
-}
 
 // lời chào, tên bài, mã tra cứu và liên kết tra cứu do máy chủ tự thêm vào thư
 const draftFor = (s: any) => ({
@@ -23,7 +30,12 @@ const draftFor = (s: any) => ({
 export default function SubmissionsManager({ token, can, onAuthError }: { token: string; can: Can; onAuthError: () => void }) {
   const canSend = can('submissions.decide');
   const [rows, setRows] = useState<any[]>([]);
-  const [filter, setFilter] = useState('');
+  const [filter, setFilterRaw] = useState(() => readParam('loc'));
+  const [q, setQ] = useState('');
+  const [limit, setLimit] = useState(STEP);
+  const [ver, setVer] = useState(0); // tăng để tải lại lịch sử
+  const firstOpen = useRef(readParam('bai')); // liên kết trong email mở thẳng một bài: ?bai=<id>
+  const setFilter = (v: string) => { setFilterRaw(v); setLimit(STEP); setParams({ loc: v }); };
   const [sel, setSel] = useState<any | null>(null);
   const [mails, setMails] = useState<any[] | null>(null);
   const [draft, setDraft] = useState({ subject: '', message: '' });
@@ -33,8 +45,20 @@ export default function SubmissionsManager({ token, can, onAuthError }: { token:
 
   const fail = useCallback((e: any) => (e.status === 401 ? onAuthError() : setErr(e.message)), [onAuthError]);
   const load = useCallback(async () => {
-    try { setRows(await adm(`/submissions${filter ? `?status=${filter}` : ''}`, token)); setErr(''); } catch (e) { fail(e); }
-  }, [filter, token, fail]);
+    try {
+      const list = await adm('/submissions', token);
+      setRows(list);
+      const want = firstOpen.current; firstOpen.current = '';
+      const row = want && list.find((s: any) => String(s.id) === want);
+      if (row) open(row); else if (want) { setParams({ bai: '' }); setErr('Bài gửi này không còn trên hệ thống.'); }
+    } catch (e) { fail(e); }
+  }, [token, fail]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const todo = TODO.find(([k]) => k === filter);
+  const byFilter = rows.filter((s) => (!filter ? true : todo ? todo[2](s) : s.status === filter));
+  const needle = fold(q.trim());
+  const shown = needle ? byFilter.filter((s) => fold(`${s.code} ${s.name} ${s.email} ${s.title} ${s.field_name}`).includes(needle)) : byFilter;
+  const count = (k: string) => rows.filter((s) => s.status === k).length;
   useEffect(() => { load(); }, [load]);
 
   const loadMails = useCallback(async (sid: number) => {
@@ -42,9 +66,22 @@ export default function SubmissionsManager({ token, can, onAuthError }: { token:
   }, [token, fail]);
 
   function open(s: any) {
+    setParams({ bai: String(s.id) });
     setSel({ ...s }); setDraft(draftFor(s)); setMails(null); setErr(''); setMsg('');
     loadMails(s.id);
   }
+
+  function close() { setSel(null); setParams({ bai: '' }); }
+
+  // sau mỗi thao tác xử lý: cập nhật hộp thoại (giữ ghi chú nội bộ đang gõ dở), bảng, thư và lịch sử
+  async function changed(s?: any) {
+    try {
+      const fresh = s || await adm(`/submissions/${sel.id}`, token);
+      setSel((cur: any) => (cur && cur.id === fresh.id ? { ...fresh, note_internal: cur.note_internal } : cur));
+      setVer((v) => v + 1); loadMails(fresh.id); load();
+    } catch (e) { fail(e); }
+  }
+  const wf = { sub: sel, token, onChanged: changed, onError: (e: any) => { setMsg(''); fail(e); }, onDone: (t: string) => { setErr(''); setMsg(t); } };
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
@@ -52,14 +89,13 @@ export default function SubmissionsManager({ token, can, onAuthError }: { token:
     setBusy(true); setErr(''); setMsg('');
     try {
       const r = await adm(`/submissions/${sel.id}/email`, token, { method: 'POST', body: JSON.stringify(draft) });
-      setSel((cur: any) => ({ ...cur, status: r.submission.status, status_label: r.submission.status_label }));
+      await changed(r.submission);
       if (r.email.status === 'unconfigured') {
         setErr('Máy chủ chưa cấu hình SMTP nên thư CHƯA được gửi đi (đã lưu ở Hộp thư đi).');
       } else {
         setMsg('Đã đưa thư vào hàng gửi. Xem kết quả ở "Email đã gửi" bên dưới.');
         setDraft({ subject: draft.subject, message: '' });
       }
-      await loadMails(sel.id); load();
     } catch (e) { fail(e); }
     setBusy(false);
   }
@@ -68,9 +104,8 @@ export default function SubmissionsManager({ token, can, onAuthError }: { token:
     setErr(''); setMsg('');
     try {
       const r = await adm(`/submissions/${sel.id}/emails/${m.id}/resend`, token, { method: 'POST' });
-      setSel((cur: any) => ({ ...cur, status: r.submission.status, status_label: r.submission.status_label }));
+      await changed(r.submission);
       setMsg('Đang gửi lại. Bấm "Tải lại" sau vài giây để xem kết quả.');
-      await loadMails(sel.id); load();
       setTimeout(() => loadMails(sel.id), 3000); // thư gửi nền
     } catch (e) { fail(e); }
   }
@@ -85,27 +120,28 @@ export default function SubmissionsManager({ token, can, onAuthError }: { token:
 
   async function remove(s: any) {
     if (!confirm(`Xóa vĩnh viễn bài gửi “${s.title}” và bản thảo đính kèm?`)) return;
-    try { await adm(`/submissions/${s.id}`, token, { method: 'DELETE' }); setSel(null); setMsg('Đã xóa'); load(); } catch (e) { fail(e); }
+    try { await adm(`/submissions/${s.id}`, token, { method: 'DELETE' }); close(); setMsg('Đã xóa'); load(); } catch (e) { fail(e); }
   }
 
-  async function download(s: any) {
-    const r = await fetch(`/api/v1/admin/submissions/${s.id}/file`, { credentials: 'same-origin' });
+  async function download(s: any, old?: any) {
+    const r = await fetch(`/api/v1/admin/submissions/${s.id}/file${old ? `?old=${old.id}` : ''}`, { credentials: 'same-origin' });
     if (!r.ok) return setErr('Không tải được bản thảo');
     const url = URL.createObjectURL(await r.blob());
     const a = document.createElement('a');
-    a.href = url; a.download = s.file_name; a.click();
+    a.href = url; a.download = (old || s).file_name; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   }
 
   return (
     <div>
       <div className="row" style={{ marginBottom: 16 }}>
-        <select className="input" style={{ maxWidth: 240 }} value={filter} onChange={(e) => setFilter(e.target.value)}>
-          <option value="">Tất cả bài gửi</option>
-          <option value="new">Mới nhận</option>
-          <option value="replied">Đã phản hồi</option>
+        <select className="input" style={{ maxWidth: 280 }} aria-label="Lọc bài gửi" value={filter} onChange={(e) => setFilter(e.target.value)}>
+          <option value="">Tất cả bài gửi ({rows.length})</option>
+          <optgroup label="Cần xử lý">{TODO.map(([k, l, f]) => <option key={k} value={k}>{l} ({rows.filter(f).length})</option>)}</optgroup>
+          <optgroup label="Theo trạng thái">{STATUSES.map(([k, l]) => <option key={k} value={k}>{l} ({count(k)})</option>)}</optgroup>
         </select>
-        <span className="muted">{rows.length} bài gửi</span>
+        <input className="input" type="search" style={{ maxWidth: 320 }} aria-label="Tìm bài gửi" placeholder="Tìm mã, tác giả, tiêu đề…" value={q} onChange={(e) => { setQ(e.target.value); setLimit(STEP); }} />
+        <span className="muted" aria-live="polite">{shown.length} bài gửi</span>
       </div>
       {!sel && err && <div className="err">{err}</div>}
       {!sel && msg && <div className="ok">{msg}</div>}
@@ -113,30 +149,31 @@ export default function SubmissionsManager({ token, can, onAuthError }: { token:
         <table className="t">
           <thead><tr><th>Ngày gửi</th><th>Mã</th><th>Tác giả</th><th>Tiêu đề</th><th>Chuyên mục đề xuất</th><th>Trạng thái</th><th /></tr></thead>
           <tbody>
-            {rows.map((s) => (
+            {shown.slice(0, limit).map((s) => (
               <tr key={s.id}>
                 <td>{(s.created_at || '').slice(0, 10)}</td>
                 <td className="mono">{s.code}</td>
                 <td>{s.name}<div className="muted">{s.email}</div></td>
                 <td>{s.title}</td>
                 <td>{s.field_name}</td>
-                <td><b style={{ color: COLOR[s.status] }}>{s.status_label}</b></td>
+                <td><b style={{ color: COLOR[s.status] }}>{s.status_label}</b>{s.reviews.open + s.reviews.submitted > 0 && !CLOSED.includes(s.status) && <div className="muted">{s.reviews.submitted} đánh giá{s.reviews.open > 0 && `, chờ ${s.reviews.open}`}{s.reviews.overdue > 0 && <b style={{ color: '#c8372d' }}> · {s.reviews.overdue} quá hạn</b>}</div>}</td>
                 <td><button className="btn ghost sm" onClick={() => open(s)}>Xem</button></td>
               </tr>
             ))}
           </tbody>
         </table>
-        {!rows.length && <p className="muted">Chưa có bài gửi.</p>}
+        {!shown.length && <p className="muted">{rows.length ? 'Không có bài khớp bộ lọc.' : 'Chưa có bài gửi.'}</p>}
       </div>
+      {shown.length > limit && <button type="button" className="btn ghost" onClick={() => setLimit(limit + STEP)}>Xem thêm ({shown.length - limit})</button>}
 
       {sel && (
         <Portal>
           <div className="drawer-wrap" style={{ alignItems: 'center', justifyContent: 'center' }}>
-            <div className="drawer-bg" onClick={() => setSel(null)} />
+            <div className="drawer-bg" onClick={close} />
             <div className="modal-card adm-main" style={{ position: 'relative', background: 'var(--bg)', width: 'min(960px, 96vw)', maxHeight: '94vh', overflow: 'auto', padding: 24, boxShadow: '0 0 40px rgba(23,37,47,.25)' }}>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <div className="kicker">Bài gửi · mã {sel.code}</div>
-                <button className="btn ghost sm" onClick={() => setSel(null)}>✕ Đóng</button>
+                <button className="btn ghost sm" onClick={close}>✕ Đóng</button>
               </div>
               <h2 className="serif" style={{ fontSize: 24, margin: '8px 0 12px' }}>{sel.title}</h2>
               <div className="row sub-status" style={{ marginBottom: 12 }}>
@@ -155,14 +192,18 @@ export default function SubmissionsManager({ token, can, onAuthError }: { token:
               </div>
               <div className="row" style={{ margin: '0 0 16px' }}>
                 <button className="btn" onClick={() => download(sel)}>Tải bản thảo ({sel.file_name})</button>
+                {sel.old_files?.map((f: any, i: number) => <button key={f.id} type="button" className="btn ghost sm" title={f.file_name} onClick={() => download(sel, f)}>Bản {i + 1} (cũ, đến {fmtDT(f.replaced_at)})</button>)}
               </div>
 
-              {err && <div className="err">{err}</div>}
-              {msg && <div className="ok">{msg}</div>}
+              {(err || msg) && <div className="wf-flash">{err && <div className="err" role="alert">{err}</div>}{msg && <div className="ok" role="status">{msg}</div>}</div>}
+
+              {canSend && <DecisionPanel {...wf} />}
+              <TocPanel {...wf} canDecide={canSend} />
+              <ReviewPanel {...wf} can={can} />
 
               {canSend && (
                 <form className="form" onSubmit={send} style={{ gridTemplateColumns: '1fr', padding: 16 }}>
-                  <div className="kicker">Gửi email cho tác giả ({sel.email})</div>
+                  <div className="kicker">Trao đổi khác với tác giả ({sel.email})</div>
                   <label>Tiêu đề email *
                     <input className="input" required maxLength={300} value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} />
                   </label>
@@ -175,6 +216,7 @@ export default function SubmissionsManager({ token, can, onAuthError }: { token:
                 </form>
               )}
 
+              <HistoryPanel sub={sel} token={token} version={ver} onError={fail} />
               <div style={{ margin: '0 0 16px' }}>
                 <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
                   <div className="kicker">Email đã gửi</div>

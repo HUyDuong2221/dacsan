@@ -3,14 +3,15 @@
 Ban biên tập (quyền "submissions.review") phân công phản biện viên, đặt hạn, nhắc hạn. Phản biện viên là người ngoài, không có
 tài khoản: họ vào trang /phan-bien/<token> để nhận/từ chối, tải bản thảo và nộp phiếu đánh giá (khuyến nghị + nhận xét,
 không chấm điểm). DB chỉ lưu sha256 của token; token gốc chỉ trả về một lần khi phân công (hoặc khi tạo lại link).
-Phản biện viên không thấy tên/email tác giả (phản biện kín).
+Phản biện viên không thấy tên/email tác giả (phản biện kín). Thư mời mang liên kết; thư nhắc hạn thì không, vì token gốc
+không còn để ghi lại: mất thư mời thì ban biên tập bấm "Gửi lại thư mời" (tạo liên kết mới).
 """
 import hashlib
 import os
 import secrets
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -20,14 +21,15 @@ from ..config import settings
 from ..db import get_db
 from ..models import (REVIEW_RECOMMENDATIONS, REVIEW_STATUSES, SUBMISSION_STATUSES, Review, Submission, User)
 from ..security import require
-from .submissions import EMAIL_RE, _dt, add_history
+from ..services import audit, mailer
+from .submissions import EMAIL_RE, OPEN_REVIEWS as OPEN, _dt, add_history
 
 admin_router = APIRouter(prefix="/submissions", dependencies=[Depends(require("submissions.view"))])
 REVIEW = Depends(require("submissions.review"))
 public_router = APIRouter(prefix="/reviews")
 
 ASSIGNABLE = {"new", "reviewing", "in_review"}  # trạng thái bài còn nhận phân công phản biện
-OPEN = {"invited", "accepted", "overdue"}  # lượt phản biện chưa kết thúc
+REMIND_DAYS = 3  # tự nhắc khi còn từng này ngày, và nhắc thêm một lần khi đã quá hạn
 CLOSED_SUBMISSION = {"accepted", "rejected"}  # bài đã có quyết định cuối: không nhận đánh giá nữa
 
 
@@ -64,8 +66,62 @@ def review_dict(r: Review) -> dict:
     }
 
 
-def _with_link(r: Review, token: str) -> dict:
-    return {**review_dict(r), "token": token, "review_url": f"/phan-bien/{token}"}
+def _with_link(r: Review, token: str, mail_status: str | None = None) -> dict:
+    return {**review_dict(r), "token": token, "review_url": f"/phan-bien/{token}", "email_status": mail_status}
+
+
+def _queue_invite(db: Session, r: Review, token: str):
+    text, page = mailer.render(db, "Thư mời phản biện", [
+        f"Kính gửi {r.reviewer_name},",
+        "Ban biên tập Đặc san trân trọng mời Quý vị phản biện bài viết sau:",
+        f"Tên bài: {r.submission.title}\nHạn gửi đánh giá: {_fmt(r.due_date)}",
+        "Quý vị mở liên kết dưới đây để xem tóm tắt, tải bản thảo, nhận hoặc từ chối và gửi đánh giá. Không cần tài khoản.",
+        "Bài được phản biện kín. Liên kết dành riêng cho Quý vị, vui lòng không chuyển tiếp thư này.",
+    ], ("Mở trang phản biện", mailer.site_url(f"/phan-bien/{token}")))
+    return mailer.queue(db, r.reviewer_email, f"Mời phản biện bài viết, hạn {_fmt(r.due_date)}", text, "review_invite", page)
+
+
+def _queue_reminder(db: Session, r: Review):
+    late = r.due_date < date.today()
+    text, page = mailer.render(db, "Nhắc hạn phản biện", [
+        f"Kính gửi {r.reviewer_name},",
+        f"Bài viết “{r.submission.title}” {'đã quá hạn gửi đánh giá' if late else 'sắp đến hạn gửi đánh giá'} ({_fmt(r.due_date)}).",
+        "Quý vị vui lòng gửi đánh giá qua liên kết trong thư mời phản biện trước đây. Nếu không còn thư mời, "
+        "hãy liên hệ ban biên tập để nhận liên kết mới.",
+        "Nếu Quý vị vừa gửi đánh giá, xin bỏ qua thư này.",
+    ])
+    return mailer.queue(db, r.reviewer_email, f"Nhắc hạn phản biện: {_fmt(r.due_date)}", text, "review_reminder", page)
+
+
+def _mark_reminded(r: Review, user: User | None) -> None:
+    r.reminder_count = (r.reminder_count or 0) + 1
+    r.last_reminded_at = _now()
+    how = "Nhắc hạn" if user else "Tự nhắc hạn"
+    add_history(r.submission, r.submission.status,
+                f"{how} phản biện lần {r.reminder_count}: {r.reviewer_name}, hạn {_fmt(r.due_date)}", user)
+
+
+def auto_remind(db: Session) -> list[int]:
+    """Nhắc hạn tự động (services/scheduler.py): một lần khi còn REMIND_DAYS ngày, một lần khi đã quá hạn. Lần nhắc tay gần
+    đây cũng được tính. Chưa cấu hình SMTP thì không làm gì. Đã commit; trả id thư để gửi."""
+    if not mailer.configured(db):
+        return []
+    today, ids = date.today(), []
+    rows = db.scalars(select(Review).where(Review.status.in_(OPEN), Review.due_date <= today + timedelta(days=REMIND_DAYS)))
+    for r in rows.all():
+        if r.submission.status in CLOSED_SUBMISSION:
+            continue
+        last = r.last_reminded_at.date() if r.last_reminded_at else None
+        # vừa được mời với hạn ngắn: đừng nhắc ngay trong ngày
+        if r.due_date >= today and (last or r.invited_at.date() >= today):
+            continue
+        if r.due_date < today and last and last > r.due_date:
+            continue
+        refresh_overdue(r)
+        _mark_reminded(r, None)
+        ids.append(_queue_reminder(db, r).id)
+    db.commit()
+    return ids
 
 
 # ---------- ban biên tập ----------
@@ -96,10 +152,11 @@ class AssignIn(BaseModel):
     reviewer_name: str
     reviewer_email: str
     due_date: date
+    send_email: bool = True
 
 
 @admin_router.post("/{sid}/reviews", status_code=201)
-def assign_reviewer(sid: int, body: AssignIn, db: Session = Depends(get_db), user: User = REVIEW):
+def assign_reviewer(sid: int, body: AssignIn, request: Request, bg: BackgroundTasks, db: Session = Depends(get_db), user: User = REVIEW):
     """Phân công phản biện. Bài đang Mới nhận/Đang xét duyệt chuyển sang Phân công phản biện (ghi lịch sử)."""
     s = _sub(db, sid)
     name, email = body.reviewer_name.strip(), body.reviewer_email.strip().lower()
@@ -119,42 +176,66 @@ def assign_reviewer(sid: int, body: AssignIn, db: Session = Depends(get_db), use
     s.reviews.append(r)
     note = f"Phân công phản biện: {name} ({email}), hạn {_fmt(body.due_date)}"
     add_history(s, "in_review" if s.status in ("new", "reviewing") else s.status, note, user)
-    # TODO(email): gửi thư mời phản biện kèm link /phan-bien/<token> tới reviewer_email.
-    # Hiện chưa gửi email thật; ban biên tập sao chép link trả về để gửi thủ công.
+    db.flush()
+    mail = _queue_invite(db, r, token) if body.send_email else None
+    audit.note(request, f"{s.title[:200]}: {name}")
     db.commit()
-    return _with_link(r, token)
+    if mail:
+        bg.add_task(mailer.deliver, [mail.id])
+    return _with_link(r, token, mail.status if mail else None)
 
 
 @admin_router.post("/{sid}/reviews/{rid}/remind")
-def remind_reviewer(sid: int, rid: int, db: Session = Depends(get_db), user: User = REVIEW):
-    """Nhắc hạn: chỉ ghi nhận lần nhắc (số lần, thời điểm, lịch sử)."""
+def remind_reviewer(sid: int, rid: int, request: Request, bg: BackgroundTasks, db: Session = Depends(get_db), user: User = REVIEW):
+    """Nhắc hạn: gửi thư nhắc, ghi số lần, thời điểm và lịch sử."""
     s, r = _sub(db, sid), _review(db, sid, rid)
     refresh_overdue(r)
     if r.status not in OPEN:
         raise HTTPException(409, f"Lượt phản biện đã “{REVIEW_STATUSES.get(r.status, r.status)}”, không cần nhắc")
-    r.reminder_count = (r.reminder_count or 0) + 1
-    r.last_reminded_at = _now()
-    add_history(s, s.status, f"Nhắc hạn phản biện lần {r.reminder_count}: {r.reviewer_name}, hạn {_fmt(r.due_date)}", user)
-    # TODO(email): gửi thư nhắc hạn tới r.reviewer_email. Hiện chỉ ghi nhận, chưa gửi email thật.
+    _mark_reminded(r, user)
+    mail = _queue_reminder(db, r)
+    audit.note(request, f"{s.title[:200]}: {r.reviewer_name}")
+    db.commit()
+    bg.add_task(mailer.deliver, [mail.id])
+    return {**review_dict(r), "email_status": mail.status}
+
+
+@admin_router.post("/{sid}/reviews/{rid}/cancel")
+def cancel_review(sid: int, rid: int, request: Request, db: Session = Depends(get_db), user: User = REVIEW):
+    """Hủy lời mời (nhập sai người, không cần nữa): liên kết hết hiệu lực. Không gửi thư."""
+    s, r = _sub(db, sid), _review(db, sid, rid)
+    if r.status not in OPEN:
+        raise HTTPException(409, f"Lượt phản biện đã “{REVIEW_STATUSES.get(r.status, r.status)}”, không hủy được")
+    r.status = "cancelled"
+    add_history(s, s.status, f"Hủy lời mời phản biện: {r.reviewer_name}", user)
+    audit.note(request, f"{s.title[:200]}: {r.reviewer_name}")
     db.commit()
     return review_dict(r)
 
 
+class LinkIn(BaseModel):
+    send_email: bool = False
+
+
 @admin_router.post("/{sid}/reviews/{rid}/link", dependencies=[REVIEW])
-def regenerate_link(sid: int, rid: int, db: Session = Depends(get_db)):
-    """Tạo liên kết mới (liên kết cũ hết hiệu lực), dùng khi ban biên tập làm mất liên kết lúc phân công."""
+def regenerate_link(sid: int, rid: int, request: Request, bg: BackgroundTasks, body: LinkIn | None = None, db: Session = Depends(get_db)):
+    """Tạo liên kết mới (liên kết cũ hết hiệu lực), có thể gửi lại thư mời kèm liên kết đó."""
     r = _review(db, sid, rid)
     if r.status not in OPEN:
         raise HTTPException(409, "Lượt phản biện đã kết thúc, không tạo lại liên kết")
     token, r.token_hash = _new_token()
+    mail = _queue_invite(db, r, token) if body and body.send_email else None
+    audit.note(request, f"{r.submission.title[:200]}: {r.reviewer_name}")
     db.commit()
-    return _with_link(r, token)
+    if mail:
+        bg.add_task(mailer.deliver, [mail.id])
+    return _with_link(r, token, mail.status if mail else None)
 
 
 # ---------- phản biện viên (công khai, xác thực bằng token) ----------
 def _by_token(db: Session, token: str) -> Review:
     r = db.scalars(select(Review).where(Review.token_hash == _hash(token))).first() if 20 <= len(token) <= 100 else None
-    if not r:
+    if not r or r.status == "cancelled":
         raise HTTPException(404, "Liên kết phản biện không hợp lệ hoặc đã được thay")
     refresh_overdue(r)
     return r

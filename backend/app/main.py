@@ -9,13 +9,13 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select, text
 from sqlalchemy.exc import OperationalError
 
-from .services import backup_alert, restore
+from .services import backup_alert, restore, scheduler
 from .services.audit import AuditMiddleware
 from .config import enforce_secure_settings, settings
 from .db import SessionLocal, engine
 from .services.sanitize import clean_html
 from .models import Activity, ActivityType, Base, Issue, Page, Post, User
-from .routers import (accounts, admin, audit_logs, backups, mail, media, pdf_articles, public, reviews, roles, stats,
+from .routers import (accounts, admin, audit_logs, backups, dashboard, mail, media, pdf_articles, public, reviews, roles, stats,
                       submissions, toc_import, users)
 from .permissions import ADMIN_ROLE
 from .security import hash_password
@@ -108,6 +108,7 @@ async def lifespan(app: FastAPI):
     stop = threading.Event()
     threading.Thread(target=watch_restore, args=(stop,), daemon=True).start()
     threading.Thread(target=backup_alert.watch, args=(stop,), daemon=True).start()
+    threading.Thread(target=scheduler.watch, args=(stop,), daemon=True).start()
     yield
     stop.set()
 
@@ -117,6 +118,7 @@ app.add_middleware(AuditMiddleware)
 app.add_middleware(restore.MaintenanceMiddleware)
 app.include_router(public.router, prefix="/api/v1/public")
 app.include_router(admin.router, prefix="/api/v1/admin")
+app.include_router(dashboard.router, prefix="/api/v1/admin")
 app.include_router(media.router, prefix="/api/v1/admin")
 app.include_router(toc_import.router, prefix="/api/v1/admin")
 app.include_router(audit_logs.router, prefix="/api/v1/admin")

@@ -9,6 +9,7 @@ import base64
 import hashlib
 import html
 import logging
+import re
 import smtplib
 import ssl
 from dataclasses import dataclass
@@ -148,6 +149,11 @@ def _message(r: EmailOutbox, cfg: SmtpConfig) -> EmailMessage:
     return m
 
 
+def hide_links(text: str | None) -> str | None:
+    """Che token phản biện: DB chỉ được giữ sha256 của token, nên thư đã gửi không lưu lại liên kết gốc."""
+    return re.sub(r"(/phan-bien/)[\w\-]+", r"\1***", text) if text else text
+
+
 def deliver(ids: list[int]) -> None:
     """Gửi các thư đang chờ trong danh sách ids (gọi nền sau khi request đã commit)."""
     if not ids:
@@ -173,6 +179,7 @@ def deliver(ids: list[int]) -> None:
                 try:
                     conn.send_message(_message(r, cfg))
                     r.status, r.error, r.sent_at = "sent", None, datetime.now(timezone.utc)
+                    r.body_text, r.body_html = hide_links(r.body_text), hide_links(r.body_html)
                 except Exception as e:  # noqa: BLE001
                     r.status, r.error = "failed", str(e)[:500]
                 db.commit()

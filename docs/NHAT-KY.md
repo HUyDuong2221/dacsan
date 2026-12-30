@@ -161,3 +161,23 @@ không cần khôi phục gì. Không Docker: chạy lại kịch bản triển 
 **Đã gộp T7a và T7b** (nhánh `dot1/gop`): lockfile tạo lại bằng `npm install`.
 - Kiểm tra bản gộp: 164 kiểm thử backend, kiểm tra kiểu, build và ảnh Docker đạt; mở các trang chính và trình đọc PDF bằng
   Edge (khung máy tính, điện thoại giả lập) không lỗi. Chưa thử điện thoại thật.
+
+## Hoàn thiện CMS và quy trình xuất bản — nhánh `feat/quy-trinh-xuat-ban` (30/12/2026)
+
+**Quy trình bài gửi:** màn hình quyết định, mời và theo dõi phản biện, lịch sử, đưa vào mục lục; thư mời, thư nhắc hạn (tay và
+tự động), thư báo quyết định; tác giả nộp bản sửa tại trang tra cứu, bản cũ được giữ.
+
+**CMS:** hẹn giờ công bố, lịch sử phiên bản (30 bản), bản nháp tự lưu, mỗi mục quản trị một địa chỉ, trang "Việc cần làm".
+
+**CSDL:** Alembic `0019` (thêm cột `publish_at`, bảng `content_versions`, `submission_files`). Chỉ thêm, không sửa dữ liệu cũ.
+Sao lưu trước khi triển khai.
+
+**Quay lại bản cũ:** mã cũ không biết phiên bản `0019`, nên trước khi chạy mã cũ phải khôi phục bản sao lưu hoặc hạ phiên bản
+bằng Alembic (mất lịch sử phiên bản và danh sách bản thảo cũ).
+
+- Kiểm tra: toàn bộ kiểm thử backend, kiểm tra kiểu, build và ảnh Docker đạt; đi trọn quy trình bằng Edge trên stack riêng
+  (Postgres, khung máy tính và điện thoại giả lập).
+  - [ ] Chưa gửi thư qua máy chủ SMTP thật, chưa thử điện thoại thật, chưa thử triển khai không Docker.
+- Liên kết phản biện được che trong Hộp thư đi sau khi gửi. Thư *chưa gửi được* vẫn giữ liên kết để còn gửi lại.
+
+**Chưa làm:** thư viện ảnh/tệp dùng chung và dọn tệp thừa, khóa ngoại số ↔ chuyên mục, phân trang phía máy chủ, CI.

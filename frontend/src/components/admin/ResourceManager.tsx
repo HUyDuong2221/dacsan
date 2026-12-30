@@ -1,13 +1,18 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
+import VersionHistory from './VersionHistory';
+import { Draft, dropDraft, readDraft, saveDraft } from './drafts';
+import { fmtDT, fromLocalInput, toLocalInput } from './datetime';
+import { readParam, setParams } from './adminUrl';
+import './workflow.css';
 
 const RichText = dynamic(() => import('./RichText'), { ssr: false, loading: () => <div className="rte-load">Đang tải trình soạn thảo…</div> });
 
 export type FieldDef = {
   key: string;
   label: string;
-  type?: 'text' | 'textarea' | 'number' | 'bool' | 'date' | 'select' | 'file' | 'image' | 'password' | 'richtext';
+  type?: 'text' | 'textarea' | 'number' | 'bool' | 'date' | 'datetime' | 'select' | 'file' | 'image' | 'password' | 'richtext';
   uploadKind?: string; // type 'image': tải vào kho ảnh riêng (/media/<kind>/), ví dụ 'banner'
   accept?: string; // type 'file': loại tệp được chọn (thuộc tính accept của input), ví dụ '.pdf,.doc,.docx'
   options?: { value: string; label: string }[];
@@ -20,9 +25,9 @@ export type FieldDef = {
   def?: any; // giá trị mặc định khi thêm mới
   listOnly?: boolean; // chỉ hiện ở bảng, không có trong form (giá trị do máy chủ tính)
   confirmTrue?: (row: any) => string | null; // type 'bool': hỏi xác nhận khi chuyển sang đánh dấu (null = không hỏi)
-  locked?: boolean; // type 'bool': người dùng không có quyền đổi ô này (hiện nhưng khóa)
+  locked?: boolean; // type 'bool', 'datetime': người dùng không có quyền đổi ô này (hiện nhưng khóa)
 };
-export type ResourceDef = { key: string; title: string; fields: FieldDef[]; readonly?: boolean; noDelete?: boolean; addLabel?: string; editLabel?: string; hideId?: boolean };
+export type ResourceDef = { key: string; title: string; fields: FieldDef[]; readonly?: boolean; noDelete?: boolean; addLabel?: string; editLabel?: string; hideId?: boolean; versions?: boolean /* API có /{id}/versions */ };
 
 // Phiên đăng nhập nằm trong cookie HttpOnly (trình duyệt tự gửi); `token` chỉ là dấu hiệu đã đăng nhập, không dùng để xác thực.
 // Header X-Requested-With là lớp chống CSRF mà backend đòi với cookie.
@@ -54,6 +59,41 @@ export default function ResourceManager({ res, token, onAuthError, rowExtra, for
   const [msg, setMsg] = useState('');
   const formRef = useRef<HTMLFormElement>(null);
   const editKey = edit ? edit.id ?? 'new' : null;
+  const [draft, setDraft] = useState<Draft | null>(null); // nháp tự lưu tìm thấy khi mở form, chờ người dùng chọn
+  const baseline = useRef(''); // nội dung lúc mở form, để biết đã sửa gì chưa
+  const latest = useRef<any>(null);
+  latest.current = edit;
+  const useDrafts = !res.fields.some((f) => f.type === 'password'); // không ghi mật khẩu ra trình duyệt
+  const draftKey = (e: any) => `${res.key}${query ? `?${query}` : ''}:${e.id ?? 'new'}`;
+  const dirty = () => !!latest.current && JSON.stringify(latest.current) !== baseline.current;
+  const flush = () => { if (useDrafts && dirty()) saveDraft(draftKey(latest.current), latest.current); };
+
+  function openForm(row: any) {
+    flush(); // đang sửa dở mục khác: giữ lại thành nháp
+    baseline.current = JSON.stringify(row);
+    setEdit(row); setMsg(''); setErr('');
+    const d = useDrafts ? readDraft(draftKey(row)) : null;
+    setDraft(d && JSON.stringify(d.data) !== baseline.current ? d : null);
+  }
+  function closeForm() {
+    if (latest.current) dropDraft(draftKey(latest.current));
+    setDraft(null); setEdit(null);
+  }
+  const fill = (data: any) => { setEdit((x: any) => ({ ...x, ...data })); setRv((v) => v + 1); };
+
+  // Tự lưu nháp sau khi ngừng gõ; rời trang hoặc chuyển mục khi chưa lưu thì ghi nốt và (với đóng tab) hỏi lại.
+  useEffect(() => {
+    if (!edit) return;
+    const t = window.setTimeout(flush, 800);
+    return () => window.clearTimeout(t);
+  }, [edit]); // eslint-disable-line react-hooks/exhaustive-deps
+  const flushRef = useRef(flush);
+  flushRef.current = flush;
+  useEffect(() => {
+    const onLeave = (e: BeforeUnloadEvent) => { if (dirty()) { flushRef.current(); e.preventDefault(); } };
+    window.addEventListener('beforeunload', onLeave);
+    return () => { window.removeEventListener('beforeunload', onLeave); flushRef.current(); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Form sửa nằm trên đầu bảng: khi bấm "Sửa" ở dòng phía dưới thì cuộn lên form và focus ô đầu tiên.
   useEffect(() => {
@@ -69,8 +109,15 @@ export default function ResourceManager({ res, token, onAuthError, rowExtra, for
   }, [onAuthError]);
 
   const load = useCallback(async () => {
-    try { setRows(await adm(`/${res.key}${query ? `?${query}` : ''}`, token)); setErr(''); } catch (e) { fail(e); }
-  }, [res.key, token, fail]);
+    try {
+      const list = await adm(`/${res.key}${query ? `?${query}` : ''}`, token);
+      setRows(list); setErr('');
+      const want = query ? '' : readParam('sua'); // mở thẳng một mục từ trang Việc cần làm: ?sua=<id>
+      const row = want && !res.readonly && list.find((r: any) => String(r.id) === want);
+      if (want) setParams({ sua: '' });
+      if (row) openForm({ ...row });
+    } catch (e) { fail(e); }
+  }, [res.key, token, fail]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     setEdit(null); setFilter(''); setMsg('');
@@ -86,6 +133,7 @@ export default function ResourceManager({ res, token, onAuthError, rowExtra, for
   const listFields = res.fields.filter((f) => f.list);
   const show = (f: FieldDef, v: any) => {
     if (f.type === 'bool') return v ? 'Có' : '';
+    if (f.type === 'datetime') return v ? fmtDT(v) : '';
     if (f.optionsFrom) return opts[f.key]?.find((o) => o.value === String(v))?.label ?? v;
     if (f.options) return f.options.find((o) => o.value === String(v))?.label ?? v;
     return v == null ? '' : String(v).slice(0, 90);
@@ -112,7 +160,7 @@ export default function ResourceManager({ res, token, onAuthError, rowExtra, for
       const body = JSON.stringify(edit);
       if (edit.id) await adm(`/${res.key}/${edit.id}`, token, { method: 'PUT', body });
       else await adm(`/${res.key}`, token, { method: 'POST', body });
-      setEdit(null); setMsg('Đã lưu'); load(); onChanged?.();
+      closeForm(); setMsg('Đã lưu'); load(); onChanged?.();
     } catch (e) { fail(e); }
   }
 
@@ -158,7 +206,7 @@ export default function ResourceManager({ res, token, onAuthError, rowExtra, for
           <input className="input" type="search" aria-label="Lọc nhanh" placeholder="Lọc nhanh…" value={filter} onChange={(e) => setFilter(e.target.value)} />
           {filter && <button type="button" className="tbar-clear" aria-label="Xóa bộ lọc" onClick={() => setFilter('')}>×</button>}
         </div>
-        {!res.readonly && <button className="btn" onClick={() => setEdit(blank())}>+ {res.addLabel || 'Thêm mới'}</button>}
+        {!res.readonly && <button className="btn" onClick={() => openForm(blank())}>+ {res.addLabel || 'Thêm mới'}</button>}
         <span className="tbar-count" aria-live="polite">{shown.length}/{rows.length} mục</span>
       </div>
       {err && <div className="err" role="alert">{err}</div>}
@@ -169,6 +217,14 @@ export default function ResourceManager({ res, token, onAuthError, rowExtra, for
           <h3 className="full serif" style={{ fontSize: 20 }}>
             {edit.id ? res.editLabel || 'Sửa' : res.addLabel || 'Thêm mới'}
           </h3>
+          {draft && (
+            <div className="full rm-draft" role="status">
+              <span>Có bản nháp chưa lưu từ {fmtDT(draft.at)}.{edit.id && draft.base && draft.base !== edit.updated_at && <b> Nội dung đã được lưu lại sau bản nháp này, khôi phục nháp sẽ đè lên thay đổi đó khi bạn bấm Lưu.</b>}</span>
+              <button type="button" className="btn sm" onClick={() => { fill(draft.data); setDraft(null); }}>Khôi phục nháp</button>
+              <button type="button" className="btn ghost sm" onClick={() => { dropDraft(draftKey(edit)); setDraft(null); }}>Bỏ nháp</button>
+            </div>
+          )}
+          {res.versions && edit.id && <div className="full"><VersionHistory key={edit.id} resKey={res.key} id={edit.id} token={token} onLoad={fill} onError={fail} /></div>}
           {formExtra && <div className="full">{formExtra(edit, setEdit, () => setRv((v) => v + 1))}</div>}
           {res.fields.filter((f) => !f.listOnly).map((f) => (
             <FieldWrap key={f.key} rich={f.type === 'richtext'} className={f.full || f.type === 'textarea' || f.type === 'richtext' ? 'full' : ''}>
@@ -179,6 +235,8 @@ export default function ResourceManager({ res, token, onAuthError, rowExtra, for
                 <textarea className="input" rows={f.key === 'body' ? 18 : 4} value={edit[f.key] ?? ''} onChange={(e) => setEdit({ ...edit, [f.key]: e.target.value })} />
               ) : f.type === 'bool' ? (
                 <input type="checkbox" checked={!!edit[f.key]} disabled={f.locked} onChange={(e) => setEdit({ ...edit, [f.key]: e.target.checked })} style={{ width: 20, height: 20 }} />
+              ) : f.type === 'datetime' ? (
+                <input className="input" type="datetime-local" disabled={f.locked} value={toLocalInput(edit[f.key])} onChange={(e) => setEdit({ ...edit, [f.key]: fromLocalInput(e.target.value) })} />
               ) : f.type === 'select' || f.optionsFrom ? (
                 <SelectInput required={f.required} value={edit[f.key]} options={f.options || opts[f.key]} onChange={(v) => setEdit({ ...edit, [f.key]: v })} />
               ) : f.type === 'image' ? (
@@ -220,7 +278,7 @@ export default function ResourceManager({ res, token, onAuthError, rowExtra, for
           ))}
           <div className="full row">
             <button className="btn">Lưu</button>
-            <button type="button" className="btn ghost" onClick={() => setEdit(null)}>Hủy</button>
+            <button type="button" className="btn ghost" onClick={() => { if (!dirty() || confirm('Bỏ các thay đổi chưa lưu?')) closeForm(); }}>Hủy</button>
           </div>
         </form>
       )}
@@ -248,7 +306,7 @@ export default function ResourceManager({ res, token, onAuthError, rowExtra, for
                 <td className="t-actcell">
                   <div className="t-act">
                     {rowExtra && rowExtra(r)}
-                    {!res.readonly && <button className="btn ghost sm" onClick={() => setEdit({ ...r })}>Sửa</button>}
+                    {!res.readonly && <button className="btn ghost sm" onClick={() => openForm({ ...r })}>Sửa</button>}
                     {!res.noDelete && <button className="btn danger sm" onClick={() => remove(r)}>Xóa</button>}
                   </div>
                 </td>

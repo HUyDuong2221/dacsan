@@ -61,7 +61,7 @@ def toc_import(issue_id: int, body: TocImportIn, request: Request, db: Session =
     issue = db.get(Issue, issue_id)
     if not issue:
         raise HTTPException(404, "Không tìm thấy số đặc san")
-    if issue.published and not user.can("issues.publish"):
+    if (issue.published or issue.publish_at) and not user.can("issues.publish"):
         raise HTTPException(403, "Số này đã công bố, bạn không có quyền sửa mục lục của số đã công bố")
     if body.replace and not user.can("issues.delete"):
         raise HTTPException(403, "Thay toàn bộ mục lục cần quyền Xóa số đặc san")
