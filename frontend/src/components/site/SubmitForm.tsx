@@ -1,11 +1,12 @@
 'use client';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 const MAX_MB = 20;
 
 export default function SubmitForm({ fields }: { fields: string[] }) {
   const [busy, setBusy] = useState(false);
+  const sending = useRef(false);
   const [err, setErr] = useState('');
   const [code, setCode] = useState('');
   const [emailed, setEmailed] = useState(false);
@@ -14,6 +15,7 @@ export default function SubmitForm({ fields }: { fields: string[] }) {
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (sending.current) return;
     setErr('');
     const form = e.currentTarget;
     const fd = new FormData(form);
@@ -21,6 +23,7 @@ export default function SubmitForm({ fields }: { fields: string[] }) {
     if (!file || !file.size) return setErr('Vui lòng chọn tệp bản thảo.');
     if (file.size > MAX_MB * 1024 * 1024) return setErr(`Bản thảo vượt quá ${MAX_MB}MB.`);
     fd.set('consent', fd.get('consent') ? 'true' : '');
+    sending.current = true;
     setBusy(true);
     try {
       const r = await fetch('/api/v1/public/submissions', { method: 'POST', body: fd });
@@ -36,6 +39,7 @@ export default function SubmitForm({ fields }: { fields: string[] }) {
     } catch {
       setErr('Không kết nối được máy chủ. Vui lòng thử lại.');
     }
+    sending.current = false;
     setBusy(false);
   }
 

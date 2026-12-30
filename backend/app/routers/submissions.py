@@ -6,9 +6,12 @@ Giao diện quản trị hiện chỉ dùng: xem bài, tải bản thảo, gửi
 Bản thảo lưu ở private_dir (không nằm trong /media nên không truy cập công khai),
 chỉ người có quyền xem bài gửi tải được qua API có đăng nhập.
 """
+import filecmp
+import logging
 import os
 import re
 import secrets
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
@@ -30,6 +33,12 @@ DECIDE = Depends(require("submissions.decide"))
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 ALLOWED_EXT = {".doc", ".docx", ".pdf", ".odt"}
+# vài byte đầu mỗi loại tệp: đổi đuôi một tệp khác thành .pdf/.docx không qua được
+SIGNATURES = {".pdf": b"%PDF", ".docx": b"PK", ".odt": b"PK", ".doc": bytes.fromhex("d0cf11e0a1b11ae1")}
+DUPLICATE_WINDOW = timedelta(minutes=10)  # cùng người, cùng nội dung, cùng tệp trong khoảng này = gửi lại
+CONFIRM_PER_DAY = 3  # số thư xác nhận tối đa tới một địa chỉ mỗi ngày (địa chỉ do người gửi tự nhập)
+LINK_RE = re.compile(r"(?i)\b(?:https?://|www\.)\S+")
+log = logging.getLogger(__name__)
 
 
 def _dt(v):
@@ -95,7 +104,19 @@ async def submit(
     if size == 0:
         os.remove(path)
         raise HTTPException(422, "Tệp bản thảo trống")
+    with open(path, "rb") as f:
+        head = f.read(8)
+    if not head.startswith(SIGNATURES[ext]):
+        os.remove(path)
+        raise HTTPException(415, f"Nội dung tệp không đúng định dạng {ext}. Hãy mở bằng Word hoặc trình đọc PDF rồi lưu lại.")
     scanner.check_file(path, request, file.filename or stored, entity="submissions_public")
+
+    # Gửi lại (bấm hai lần, mạng chập chờn): trả mã cũ, không tạo hồ sơ thứ hai. Từ đây tới commit không có await nên
+    # hai request đồng thời trong cùng tiến trình không chen vào giữa được.
+    old = _duplicate(db, email, title[:600], abstract, path)
+    if old:
+        os.remove(path)
+        return {"code": old.code, "emailed": mailer.configured(db)}
 
     code = secrets.token_hex(4).upper()
     while db.scalars(select(Submission.id).where(Submission.code == code)).first():
@@ -107,31 +128,60 @@ async def submit(
     )
     sub.history.append(SubmissionHistory(from_status=None, to_status="new", note="Tác giả gửi bài"))
     db.add(sub)
-    db.flush()
-    ids = _queue_new_submission(db, sub)
-    db.commit()
+    db.commit()  # hồ sơ được lưu trước; phần thư hỏng thế nào cũng không làm mất bài
     submit_limiter.record(ip)
+    try:
+        ids = _queue_new_submission(db, sub)
+        db.commit()
+    except Exception:  # noqa: BLE001
+        db.rollback()
+        log.exception("Không tạo được thư cho bài gửi %s", code)
+        return {"code": code, "emailed": False}
     bg.add_task(mailer.deliver, ids)
     return {"code": code, "emailed": mailer.configured(db)}
 
 
-def _queue_new_submission(db: Session, sub: Submission) -> list[int]:
-    """Thư xác nhận cho tác giả và thư báo cho những người xử lý được bài gửi.
+def _duplicate(db: Session, email: str, title: str, abstract: str, path: str) -> Submission | None:
+    since = datetime.now(timezone.utc) - DUPLICATE_WINDOW
+    if db.bind.dialect.name == "sqlite":  # SQLite lưu giờ UTC không kèm múi giờ
+        since = since.replace(tzinfo=None)
+    rows = db.scalars(select(Submission).where(Submission.email == email, Submission.title == title,
+                                               Submission.abstract == abstract, Submission.created_at >= since))
+    for s in rows:
+        other = os.path.join(settings.private_dir, os.path.basename(s.file_path))
+        if os.path.isfile(other) and filecmp.cmp(path, other, shallow=False):
+            return s
+    return None
 
-    Thư cho tác giả KHÔNG chứa họ tên hay tiêu đề: địa chỉ nhận do người gửi tự nhập, chép nội dung của họ vào thư
-    thì biểu mẫu thành công cụ gửi thư rác tới người khác."""
-    text, page = mailer.render(db, "Đã nhận bản thảo của bạn", [
-        "Cảm ơn bạn đã gửi bài cho Đặc san. Ban biên tập sẽ xem xét và phản hồi qua email này.",
-        f"Mã tra cứu: {sub.code}",
-        "Nếu bạn không gửi bài nào, vui lòng bỏ qua thư này.",
-    ], ("Tra cứu bài gửi", mailer.site_url("/gui-bai/theo-doi")))
-    ids = [mailer.queue(db, sub.email, f"Đã nhận bản thảo (mã {sub.code})", text, "submission_received", page).id]
-    editors = [u for u in db.scalars(select(User).where(User.is_active.is_(True), User.pending.is_(False)))
-               if u.can("submissions.decide")]
+
+def _queue_new_submission(db: Session, sub: Submission) -> list[int]:
+    """Thư xác nhận cho tác giả và thư báo cho ban biên tập. Không thư nào đính kèm bản thảo.
+
+    Địa chỉ nhận thư xác nhận do người gửi tự nhập, nên tên bài trong thư bị bỏ liên kết và cắt ngắn, không kèm họ tên,
+    và mỗi địa chỉ chỉ nhận tối đa CONFIRM_PER_DAY thư một ngày: biểu mẫu không thành công cụ gửi thư rác."""
+    ids: list[int] = []
+    since = datetime.now(timezone.utc) - timedelta(days=1)
+    if db.bind.dialect.name == "sqlite":
+        since = since.replace(tzinfo=None)
+    sent = db.scalar(select(func.count()).select_from(EmailOutbox).where(
+        EmailOutbox.to_email == sub.email, EmailOutbox.kind == "submission_received", EmailOutbox.created_at >= since)) or 0
+    if sent < CONFIRM_PER_DAY:
+        title = " ".join(LINK_RE.sub("[liên kết]", sub.title).split())[:200]
+        text, page = mailer.render(db, "Đã nhận bản thảo của bạn", [
+            "Cảm ơn bạn đã gửi bài cho Đặc san. Ban biên tập sẽ xem xét và phản hồi qua email này.",
+            f"Tên bài: {title}",
+            f"Mã tra cứu: {sub.code}",
+            "Nếu bạn không gửi bài nào, vui lòng bỏ qua thư này.",
+        ], ("Tra cứu bài gửi", mailer.site_url("/gui-bai/theo-doi")))
+        ids.append(mailer.queue(db, sub.email, f"Đã nhận bản thảo (mã {sub.code})", text, "submission_received", page).id)
+    to = [a.strip() for a in settings.submission_notify_emails.split(",") if a.strip()]
+    if not to:  # chưa chỉ định hộp thư: báo mọi người xử lý được bài gửi
+        to = [u.email for u in db.scalars(select(User).where(User.is_active.is_(True), User.pending.is_(False)))
+              if u.can("submissions.decide")]
     text, page = mailer.render(db, "Có bài gửi mới", [
         f"{sub.name} ({sub.email}) vừa gửi bài: {sub.title}", f"Mã tra cứu: {sub.code}",
     ], ("Mở trang quản trị", mailer.site_url("/admin")))
-    ids += [mailer.queue(db, u.email, f"Bài gửi mới: {sub.title[:150]}", text, "submission_new", page).id for u in editors]
+    ids += [mailer.queue(db, a, f"Bài gửi mới: {sub.title[:150]}", text, "submission_new", page).id for a in to]
     return ids
 
 

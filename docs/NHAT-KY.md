@@ -34,3 +34,19 @@ Mỗi việc một nhánh, xếp chồng theo thứ tự (nhánh sau chứa nhá
   - [x] Bật/tắt trợ lý đúng, kể cả gọi thẳng API.
   - [x] Máy tính và điện thoại (Edge giả lập): không tràn ngang, không lỗi console. Chưa thử điện thoại thật.
 
+## T3. Luồng gửi bài — nhánh `dot1/t3-gui-bai` (30/12/2026)
+
+Đã có sẵn: mã tra cứu ngẫu nhiên kèm email, tệp nằm ngoài `/media`, giới hạn tần suất, giới hạn 20 MB, gửi lại thư ở "Hộp thư đi".
+Bổ sung: gửi trùng trong 10 phút trả lại mã cũ; kiểm tra nội dung tệp theo đuôi; lưu hồ sơ trước rồi mới tạo thư;
+thư cho tác giả có tên bài (đã bỏ liên kết, tối đa 3 thư/địa chỉ/ngày); `SUBMISSION_NOTIFY_EMAILS`; chặn bấm gửi hai lần ở
+trình duyệt. Không thêm migration.
+
+- Kiểm tra: 148 kiểm thử, kiểm tra kiểu đạt. Trên stack riêng với máy thư giả:
+  - [x] Gửi một bài (và gửi lại y hệt): 1 hồ sơ, 2 thư, tra cứu được bằng mã.
+  - [x] Tắt máy thư rồi gửi: hồ sơ còn, thư "failed", gửi lại được, không trùng hồ sơ.
+  - [x] Sai loại, giả đuôi, 21 MB bị từ chối bằng tiếng Việt; 19 MB qua được Next.
+  - [x] Không đăng nhập không tải được bản thảo (401; `/media` 404).
+- **Cần lưu ý khi phát hành:** thư cho tác giả nay chứa tên bài theo yêu cầu T3 (trước đây cố ý không chứa, để biểu mẫu
+  không bị dùng gửi thư rác). Kiểm tra `FORWARDED_HOPS` trên máy chủ sau Cloudflare: nếu sai, mọi người gửi bài chung một
+  địa chỉ IP và cả trang chỉ nhận 5 bài mỗi giờ.
+

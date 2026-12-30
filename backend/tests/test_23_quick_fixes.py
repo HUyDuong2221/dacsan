@@ -55,15 +55,15 @@ def test_rate_limits(client):
     reset_fails()
 
 
-def test_submission_queues_emails_without_author_text(client, auth):
+def test_submission_queues_emails(client, auth):
     reset_fails()
-    title = "Tiêu đề không được lặp lại trong thư gửi tác giả"
+    title = "Tiêu đề xuất hiện trong thư gửi tác giả"
     r = client.post(f"{P}/submissions", data=_form(email="moi@mail.vn", title=title), files={"file": DOCX}).json()
     assert r["emailed"] is False  # test không cấu hình SMTP
     mails = client.get(f"{A}/outbox", headers=auth, params={"q": "moi@mail.vn"}).json()["items"]
     assert [m["kind"] for m in mails] == ["submission_received"]
     body = client.get(f"{A}/outbox/{mails[0]['id']}", headers=auth).json()
-    assert r["code"] in str(body) and title not in str(body)
+    assert r["code"] in str(body) and title in str(body)
     assert client.get(f"{A}/outbox", headers=auth, params={"kind": "submission_new"}).json()["total"] >= 1
     sid = next(x["id"] for x in client.get(f"{A}/submissions", headers=auth).json() if x["code"] == r["code"])
     assert client.delete(f"{A}/submissions/{sid}", headers=auth).status_code == 204
