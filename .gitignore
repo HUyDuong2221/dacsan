@@ -68,6 +68,8 @@ sao-luu-giao-dien/
 .taste-skill/
 shots/
 frontend/design/
+# worker của pdf.js, được chép vào khi chạy dev/build
+frontend/public/pdf.worker.min.mjs
 
 # ===== Editor / hệ điều hành / log / file tạm =====
 .vscode/

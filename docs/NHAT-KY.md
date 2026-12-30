@@ -119,3 +119,16 @@ Chỉ sửa tên và tác giả; đường dẫn bài giữ nguyên nên không 
   - [x] Bài không tác giả, không số trang: không có dấu thừa, không có "undefined".
   - [x] Tắt: không canonical, sitemap rỗng, robots không khai sitemap. Bật: đủ cả ba.
   - [ ] Chưa dán thử liên kết vào Zalo/Facebook (cần bản triển khai công khai).
+
+## T7a. Nâng PDF.js — nhánh `dot1/t7-pdfjs` (30/12/2026)
+
+- Khuyến cáo chính thức (github.com/mozilla/pdf.js/security/advisories): bản 3.11.174 dính CVE-2024-4367 (đến 4.1.392, vá ở
+  4.2.67); trước đó đã chặn bằng `isEvalSupported: false`. Lỗi mới hơn GHSA-hq66-cqwq-w95j chỉ ảnh hưởng 5.6.83 đến trước
+  6.2.108.
+- Nâng lên **4.10.38** (giữ `isEvalSupported: false`). Không lên 6.x vì đòi Node 22.13, máy chủ không Docker đang dùng Node 20.
+- Đổi kèm: worker được chép vào `public/` trước khi dev/build (`scripts/copy-pdf-worker.mjs`) vì Next 14 không build được
+  worker dạng ES module. Luôn chạy qua `npm run dev` / `npm run build`, không gọi thẳng `next`.
+- Quay lại bản cũ: `git revert` commit này rồi build lại.
+- Kiểm tra: kiểm tra kiểu và build bản chạy thật đạt; `npm audit` không còn báo pdfjs-dist. Với PDF số 17 thật (144 trang)
+  trên stack riêng: vẽ trang, ảnh thu nhỏ, mục lục, tìm và tô sáng, phóng to, xoay, khung điện thoại; không lỗi console.
+  - [ ] Chưa thử điện thoại thật, Safari/iOS cũ, nút In.

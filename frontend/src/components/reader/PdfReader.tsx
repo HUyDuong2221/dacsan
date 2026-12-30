@@ -78,8 +78,9 @@ export default function PdfReader({ src, title, meta, backHref, page = 0, toc = 
     let loaded: any = null;
     (async () => {
       try {
-        const pdfjs: any = await import('pdfjs-dist/legacy/build/pdf');
-        pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/legacy/build/pdf.worker.min.js', import.meta.url).toString();
+        const pdfjs: any = await import('pdfjs-dist/legacy/build/pdf.mjs');
+        // tệp do scripts/copy-pdf-worker.mjs chép vào public/; ?v để trình duyệt không dùng worker của bản cũ
+        pdfjs.GlobalWorkerOptions.workerSrc = `/pdf.worker.min.mjs?v=${pdfjs.version}`;
         loaded = await pdfjs.getDocument({ url: src, isEvalSupported: false }).promise;
         if (dead) return loaded.destroy();
         const list: Size[] = await Promise.all(
