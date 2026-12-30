@@ -9,6 +9,7 @@ import type { Can } from './resources';
 const TOC_RES: ResourceDef = {
   key: 'toc-entries',
   title: 'Mục lục',
+  versions: true,
   addLabel: 'Thêm dòng mục lục',
   editLabel: 'Sửa dòng mục lục',
   fields: [

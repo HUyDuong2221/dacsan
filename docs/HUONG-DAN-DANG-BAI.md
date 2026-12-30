@@ -129,6 +129,9 @@ Tệp được phép tải lên: jpg, jpeg, png, webp, pdf, doc, docx, xls, xlsx
 - **Sửa**: bấm *Sửa* ở dòng tương ứng, chỉnh rồi *Lưu*.
 - **Ẩn tạm cả số và mục lục**: bỏ đánh dấu *Công bố trên website* của số (không mất dữ liệu).
 - **Xóa**: nút *Xóa* sẽ xóa vĩnh viễn, không hoàn tác. **Xóa một số đặc san sẽ xóa luôn toàn bộ mục lục của số đó.** Muốn gỡ tạm, hãy bỏ đánh dấu *Công bố trên website* thay vì xóa.
+- **Hẹn giờ công bố** (số đặc san, bài viết): chọn ngày giờ ở ô *Hẹn giờ công bố* rồi *Lưu*, để trống ô *Công bố trên website*. Đến giờ, nội dung tự hiện ra ngoài (chậm tối đa khoảng một phút). Với số mới, thư báo cũng gửi tới người đăng ký vào lúc đó. Muốn hủy thì xóa ngày giờ rồi *Lưu*. Cần quyền **Công bố**.
+- **Lịch sử phiên bản**: trong form sửa, bấm *Lịch sử phiên bản*, chọn bản cũ, bấm *Đưa vào form*, kiểm tra rồi *Lưu*. Mỗi mục giữ 30 bản gần nhất. Xóa một mục thì lịch sử của mục đó cũng mất.
+- **Bản nháp tự lưu**: đang nhập mà đóng tab hay mất mạng thì lần sau mở lại form sẽ có nút khôi phục. Bản nháp chỉ nằm trên trình duyệt đang dùng và bị xóa khi *Đăng xuất*.
 - Ô **Lọc nhanh** phía trên bảng giúp tìm theo tiêu đề, tác giả, số…
 
 ## 6. Xử lý sự cố
@@ -188,13 +191,19 @@ Quy trình gợi ý: cộng tác viên nhập mục lục và toàn văn khi s�
 
 Người ngoài gửi bản thảo tại trang **/gui-bai** (nút **Gửi bài** trên thanh menu), không cần tài khoản: họ điền họ tên, email, tiêu đề, tóm tắt, chọn chuyên mục đề xuất, tải bản thảo (Word, PDF hoặc .odt, tối đa 20MB) và đánh dấu cam kết bản quyền. Sau khi gửi, tác giả nhận một **mã tra cứu** 8 ký tự và dùng mã cùng email để xem tình trạng tại **/gui-bai/theo-doi**.
 
-Ban biên tập xử lý ở thẻ **Bài gửi** (quản trị viên và biên tập viên):
-1. Bấm **Xem** ở dòng bài gửi để xem thông tin tác giả, tóm tắt và **tải bản thảo**.
-2. Ở khung **Gửi email cho tác giả**, sửa tiêu đề, nội dung rồi bấm **Gửi email**. Thư tự thêm lời chào, tên bài, mã tra cứu và liên kết tra cứu. Bài chuyển sang **Đã phản hồi**, và tác giả thấy nội dung thư khi tra cứu.
-3. Mục **Email đã gửi** cho biết thư đã đi hay bị lỗi (bấm **Tải lại** để cập nhật). Máy chủ chưa cấu hình SMTP thì thư **chưa được gửi**, bài vẫn ở trạng thái **Mới nhận**.
-4. **Ghi chú nội bộ** chỉ ban biên tập thấy.
+Trang **Việc cần làm** (mở đầu tiên sau khi đăng nhập) cho biết có bao nhiêu bài mới, bài chờ quyết định, phản biện quá hạn. Bấm vào một dòng để mở đúng danh sách.
 
-Phần xét duyệt, phản biện và đưa bài vào mục lục tạm thời chưa dùng trên giao diện.
+Ban biên tập xử lý ở thẻ **Bài gửi** (quản trị viên và biên tập viên). Bấm **Xem** ở dòng bài gửi rồi làm theo thứ tự:
+1. **Tải bản thảo**, đọc thông tin tác giả và tóm tắt.
+2. **Mời phản biện** (nếu cần): nhập tên, email, hạn gửi đánh giá. Phản biện viên nhận thư có liên kết riêng, không cần tài khoản và không thấy tên tác giả. Liên kết chỉ hiện một lần lúc mời; làm mất thì bấm **Gửi lại thư mời** (liên kết cũ hết hiệu lực). Mời nhầm người thì **Hủy lời mời**.
+3. **Nhắc hạn**: bấm khi cần. Hệ thống cũng tự nhắc một lần khi còn 3 ngày và một lần khi đã quá hạn.
+4. **Quyết định**: chọn trạng thái mới, ghi **ghi chú nội bộ** (bắt buộc, chỉ ban biên tập thấy) và **nội dung gửi tác giả**. Có thể chèn nhận xét của phản biện, tên phản biện không bị lộ. Tác giả nhận thư và cũng thấy nội dung này khi tra cứu.
+5. Chọn **Yêu cầu sửa** thì tác giả nộp bản sửa ngay tại trang tra cứu. Bài tự quay về **Đang xét duyệt**, ban biên tập nhận thư báo, bản cũ vẫn tải lại được.
+6. **Đưa vào mục lục**: bài **Đã nhận đăng** được chuyển thành một dòng mục lục của số *chưa công bố*. Sau đó vào **Số đặc san › Mục lục** để nhập số trang và toàn văn.
+
+Khung **Lịch sử** ghi lại mọi bước, ai làm và lúc nào. Khung **Trao đổi khác với tác giả** dùng để gửi thư không kèm quyết định.
+
+Máy chủ chưa cấu hình email (SMTP) thì **không thư nào được gửi**, kể cả thư nhắc tự động. Khi đó hãy chép liên kết phản biện và tự gửi cho phản biện viên.
 
 Bản thảo được lưu riêng, không có đường dẫn công khai, chỉ người có quyền tải được. Xóa bài gửi (chỉ quản trị viên) sẽ xóa cả bản thảo.
 

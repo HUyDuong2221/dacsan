@@ -5,6 +5,7 @@ import { ISSUE_COVER_HINT, POST_COVER_HINT, SPOTLIGHT_IMAGE_HINT } from './image
 import { PASSWORD_HINT } from './password';
 
 export const GROUPS: { title: string; keys: string[] }[] = [
+  { title: 'Tổng quan', keys: ['dashboard'] },
   { title: 'Nội dung', keys: ['issues', 'posts', 'submissions', 'fields'] },
   { title: 'Truyền thông', keys: ['spotlights', 'activities', 'activity-types', 'pages'] },
   { title: 'Báo cáo', keys: ['stats'] },
@@ -18,6 +19,7 @@ export const SUBMENUS: Record<string, string[]> = {
 };
 export const SUB_KEYS = Object.values(SUBMENUS).flat();
 export const ICONS: Record<string, string> = {
+  dashboard: 'M5 4h14v16H5zM8 9l1.5 1.5L12 8M8 15l1.5 1.5L12 14M14 9.5h2.5M14 15.5h2.5',
   spotlights: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z',
   issues: 'M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z',
   submissions: 'M3 7l9 6 9-6M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z',
@@ -46,10 +48,11 @@ export const TAB_PERMS: Record<string, string[]> = {
   banner: ['appearance.manage'], menu: ['appearance.manage'], home: ['appearance.manage'], settings: ['appearance.manage'],
   subscribers: ['subscribers.manage'], outbox: ['outbox.manage'], backups: ['backups.manage'], audit: ['audit.view'],
 };
+TAB_PERMS.dashboard = [...new Set(Object.values(TAB_PERMS).flat())]; // có chức năng nào cũng thấy; nội dung lọc theo quyền
 
 /** Bớt nút và khóa ô "Công bố" theo quyền, cho các mục dùng ResourceManager có phân quyền chi tiết. */
 export function limitResource(res: ResourceDef, can: Can): ResourceDef {
-  const lockPublished = (def: ResourceDef): ResourceDef => ({ ...def, fields: def.fields.map((f) => (f.key === 'published' ? { ...f, locked: true } : f)) });
+  const lockPublished = (def: ResourceDef): ResourceDef => ({ ...def, fields: def.fields.map((f) => (f.key === 'published' || f.key === 'publish_at' ? { ...f, locked: true } : f)) });
   if (res.key === 'issues') {
     const out = { ...res, readonly: !can('issues.manage'), noDelete: !can('issues.delete') };
     return can('issues.publish') ? out : lockPublished(out);
@@ -62,8 +65,9 @@ export function limitResource(res: ResourceDef, can: Can): ResourceDef {
 }
 
 export const RESOURCES: ResourceDef[] = [
+  { key: 'dashboard', title: 'Việc cần làm', fields: [] },
   {
-    key: 'issues', title: 'Số đặc san', addLabel: 'Thêm số đặc san mới', editLabel: 'Sửa số đặc san', hideId: true,
+    key: 'issues', title: 'Số đặc san', versions: true, addLabel: 'Thêm số đặc san mới', editLabel: 'Sửa số đặc san', hideId: true,
     fields: [
       { key: 'number', label: 'Số đặc san', listLabel: 'Số', type: 'number', required: true, list: true, hint: 'Số thứ tự, ví dụ 18. Nhãn hiển thị (VD: Số 18 (8-2026)) tự tạo từ Số đặc san và Ngày đăng.' },
       { key: 'published_at', label: 'Ngày đăng', type: 'date', required: true },
@@ -76,6 +80,7 @@ export const RESOURCES: ResourceDef[] = [
       { key: 'published', label: 'Công bố trên website', listLabel: 'Công bố', type: 'bool', list: true,
         hint: 'Chưa đánh dấu thì số và mục lục của số chưa hiện ra ngoài. Lần công bố đầu tiên, hệ thống tự gửi thư báo số mới tới những người đã đăng ký nhận tin.',
         confirmTrue: (row) => (row.notified_at ? null : 'Công bố số này? Hệ thống sẽ tự gửi thư báo số mới tới những người đã đăng ký nhận tin (chỉ gửi một lần cho mỗi số).') },
+      { key: 'publish_at', label: 'Hẹn giờ công bố', listLabel: 'Hẹn giờ', type: 'datetime', list: true, hint: 'Đến giờ này số tự được công bố và thư báo số mới tự gửi đi. Để trống nếu không hẹn. Đánh dấu Công bố thì lịch hẹn bị bỏ.' },
     ],
   },
   { key: 'submissions', title: 'Bài gửi', fields: [] },
@@ -89,7 +94,7 @@ export const RESOURCES: ResourceDef[] = [
     { key: 'image_url', label: 'Ảnh', type: 'image', full: true, hint: SPOTLIGHT_IMAGE_HINT },
     { key: 'sort_order', label: 'Thứ tự', type: 'number', list: true, def: 0, hint: 'Số nhỏ hiện trước. Trang chủ hiện tối đa 10 mục đầu.' },
     { key: 'published', label: 'Hiển thị', type: 'bool', list: true, def: true }] },
-  { key: 'pages', title: 'Trang nội dung', addLabel: 'Thêm trang', editLabel: 'Sửa trang', hideId: true, fields: [
+  { key: 'pages', title: 'Trang nội dung', versions: true, addLabel: 'Thêm trang', editLabel: 'Sửa trang', hideId: true, fields: [
     { key: 'title', label: 'Tiêu đề', required: true, list: true, full: true },
     { key: 'slug', label: 'Đường dẫn', list: true, hint: 'Trang hiện tại /trang/<đường dẫn>, ví dụ gioi-thieu. Để trống thì tự tạo từ tiêu đề. Đổi đường dẫn thì nhớ sửa lại Menu điều hướng. Giữ nguyên the-le-gui-bai: form Gửi bài liên kết tới trang này.' },
     { key: 'content', label: 'Nội dung', type: 'richtext', hint: 'Dùng nút “Nhập từ Word” để đưa nội dung tệp .docx vào ô này. Hỏi đáp: mỗi câu hỏi là một Đề mục.' },
@@ -98,7 +103,7 @@ export const RESOURCES: ResourceDef[] = [
     { key: 'published', label: 'Hiển thị', type: 'bool', list: true, def: true }] },
   { key: 'fields', title: 'Chuyên mục', fields: [
     { key: 'name', label: 'Tên', required: true, list: true }, { key: 'sort_order', label: 'Thứ tự', type: 'number', list: true }] },
-  { key: 'activities', title: 'Hoạt động', fields: [
+  { key: 'activities', title: 'Hoạt động', versions: true, fields: [
     { key: 'title', label: 'Tiêu đề', required: true, list: true, full: true }, { key: 'kind', label: 'Loại hoạt động', list: true, optionsFrom: { resource: 'activity-types', labelKey: 'name', valueKey: 'name' }, hint: 'Quản lý danh sách ở mục “Loại hoạt động”.' },
     { key: 'event_date', label: 'Ngày', type: 'date', list: true }, { key: 'url', label: 'Liên kết' },
     { key: 'content', label: 'Nội dung', type: 'richtext', hint: 'Dùng nút “Nhập từ Word” để đưa nội dung tệp .docx vào ô này.' },
@@ -126,12 +131,13 @@ export const RESOURCES: ResourceDef[] = [
   { key: 'mail', title: 'Email', fields: [] },
   { key: 'audit', title: 'Nhật ký hoạt động', fields: [] },
   {
-    key: 'posts', title: 'Bài viết', addLabel: 'Thêm bài viết', editLabel: 'Sửa bài viết', hideId: true,
+    key: 'posts', title: 'Bài viết', versions: true, addLabel: 'Thêm bài viết', editLabel: 'Sửa bài viết', hideId: true,
     fields: [
       { key: 'title', label: 'Tiêu đề', required: true, list: true, full: true },
       { key: 'author', label: 'Tác giả', list: true },
       { key: 'published_at', label: 'Ngày đăng', type: 'date', list: true, hint: 'Để trống thì lấy ngày hôm nay.' },
       { key: 'published', label: 'Công bố trên website', listLabel: 'Công bố', type: 'bool', list: true, hint: 'Chưa đánh dấu thì bài chưa hiện ra ngoài. Bài đã công bố có ở trang /bai-viet.' },
+      { key: 'publish_at', label: 'Hẹn giờ công bố', listLabel: 'Hẹn giờ', type: 'datetime', list: true, hint: 'Đến giờ này bài tự được công bố. Để trống nếu không hẹn.' },
       { key: 'cover_url', label: 'Ảnh bìa', type: 'image', full: true, hint: POST_COVER_HINT },
       { key: 'body', label: 'Toàn văn', type: 'richtext', hint: 'Soạn như trong mục Hoạt động; có nút “Nhập từ Word”. Muốn lấy bài từ tệp PDF, dùng khung “Tạo nội dung từ PDF” ở đầu form.' },
     ],

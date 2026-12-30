@@ -13,10 +13,11 @@ export default function TheoDoi() {
   const [res, setRes] = useState<any>(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false); // vừa nộp bản sửa xong
 
   async function look(e: React.FormEvent) {
     e.preventDefault();
-    setErr(''); setRes(null); setBusy(true);
+    setErr(''); setRes(null); setSent(false); setBusy(true);
     try {
       const r = await fetch('/api/v1/public/submissions/track', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, code }),
@@ -50,12 +51,47 @@ export default function TheoDoi() {
           {res.note && (
             <div className="leadbox" style={{ margin: '0 0 12px', padding: 16 }}>
               <div className="kicker" style={{ marginBottom: 8 }}>Phản hồi của ban biên tập</div>
-              <p style={{ fontStyle: 'normal', fontFamily: 'var(--sans)', fontSize: 15 }}>{res.note}</p>
+              <p style={{ fontStyle: 'normal', fontFamily: 'var(--sans)', fontSize: 15, whiteSpace: 'pre-wrap' }}>{res.note}</p>
             </div>
           )}
+          {res.can_revise && <Revision email={email} code={code} maxMb={res.max_mb} onDone={(d) => { setRes(d); setSent(true); }} />}
+          {sent && <p className="ok" role="status">Đã nhận bản sửa. Ban biên tập sẽ xem xét và phản hồi qua email.</p>}
           <div className="muted">Gửi ngày {fmtDate(res.created_at)} · Cập nhật {fmtDate(res.updated_at)}</div>
         </div>
       )}
     </div>
+  );
+}
+
+/** Nộp bản sửa khi ban biên tập yêu cầu. Xác thực bằng chính email và mã vừa dùng để tra cứu. */
+function Revision({ email, code, maxMb, onDone }: { email: string; code: string; maxMb: number; onDone: (d: any) => void }) {
+  const [file, setFile] = useState<File | null>(null);
+  const [note, setNote] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!file || busy) return;
+    if (file.size > maxMb * 1024 * 1024) return setErr(`Bản thảo vượt quá ${maxMb}MB`);
+    setErr(''); setBusy(true);
+    const fd = new FormData();
+    fd.append('email', email); fd.append('code', code); fd.append('note', note); fd.append('file', file);
+    try {
+      const r = await fetch('/api/v1/public/submissions/revision', { method: 'POST', body: fd });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok) return onDone(d);
+      setErr(typeof d.detail === 'string' ? d.detail : 'Không gửi được, vui lòng thử lại.');
+    } catch { setErr('Không kết nối được máy chủ.'); }
+    setBusy(false);
+  }
+  return (
+    <form onSubmit={submit} className="form" style={{ gridTemplateColumns: '1fr', margin: '0 0 12px' }}>
+      <h3 style={{ margin: 0 }}>Nộp bản sửa</h3>
+      <label>Bản thảo đã sửa *<input className="input" type="file" required accept=".doc,.docx,.pdf,.odt" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+        <small className="muted">Word, PDF hoặc .odt, tối đa {maxMb}MB.</small></label>
+      <label>Ghi chú cho ban biên tập<textarea className="input" rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Tóm tắt những chỗ đã sửa" /></label>
+      {err && <div className="err" role="alert">{err}</div>}
+      <div className="row"><button className="btn" disabled={busy || !file}>{busy ? 'Đang gửi…' : 'Gửi bản sửa'}</button></div>
+    </form>
   );
 }

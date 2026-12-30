@@ -27,7 +27,7 @@ def outbox_dict(r: EmailOutbox, full: bool = False) -> dict:
         "created_at": _dt(r.created_at), "sent_at": _dt(r.sent_at),
     }
     if full:
-        d["body_text"] = r.body_text
+        d["body_text"] = mailer.hide_links(r.body_text)
     return d
 
 

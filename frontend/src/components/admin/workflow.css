@@ -1,0 +1,57 @@
+/* Trang "Việc cần làm", các khối xử lý bài gửi, nháp và lịch sử phiên bản trong quản trị. */
+.db section{margin-bottom:28px}
+.db h2{margin:0 0 12px;font-size:17px;font-weight:700;color:var(--c-navy)}
+.db-none{margin:0;color:#15603A;font-weight:600}
+.db-tasks{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.db-task{display:flex;align-items:center;gap:14px;min-height:68px;padding:12px 16px;border:1px solid var(--c-line);border-radius:var(--r-card);background:#fff;color:var(--a-ink);font:inherit;font-size:14.5px;text-align:left;cursor:pointer}
+.db-task b{min-width:32px;font-size:26px;line-height:1;color:var(--c-accent);font-variant-numeric:tabular-nums}
+.db-task.urgent b{color:#b3261e}
+.db-task:hover,.db-pipe button:hover{border-color:var(--c-accent)}
+.db-pipe{display:flex;flex-wrap:wrap;gap:8px}
+.db-pipe button{min-height:38px;padding:0 14px;border:1px solid var(--c-line2);border-radius:19px;background:#fff;color:var(--a-ink);font:inherit;font-size:14px;cursor:pointer}
+.db-list{margin:0;padding:0;list-style:none;border:1px solid var(--c-line);border-radius:var(--r-card);background:#fff}
+.db-list li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:11px 16px;font-size:14.5px}
+.db-list li+li{border-top:1px solid var(--c-line)}
+.db-list button{flex:1 1 260px;padding:0;border:0;background:none;color:var(--c-accent);font:inherit;font-weight:600;text-align:left;cursor:pointer}
+.db-list button:hover{text-decoration:underline}
+.db-list span{color:var(--c-mute);font-size:13.5px}
+.db-list em{color:#8a4b00;font-style:normal}
+
+.wf{margin:0 0 16px;padding:16px;border:1px solid var(--c-line,#DCE5F0);border-radius:10px;background:#fff}
+.wf h3{margin:0 0 10px;font-size:16px;font-weight:700}
+.wf p{margin:0 0 8px;line-height:1.6}
+.wf-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.wf-h h3{margin:0}
+.wf-acts{display:flex;flex-wrap:wrap;gap:8px}
+.wf-act{min-height:40px;padding:0 16px;border:1px solid #0B4F9C;border-radius:6px;background:#fff;color:#0B4F9C;font:inherit;font-weight:600;cursor:pointer}
+.wf-act.on{background:#0B4F9C;color:#fff}
+.wf-act.no{border-color:#b3261e;color:#b3261e}
+.wf-act.no.on{background:#b3261e;color:#fff}
+.wf-form{display:grid;gap:14px;margin-top:14px}
+.wf-form label,.wf-link label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
+.wf-form small{font-weight:400}
+.wf-form .wf-chk{flex-direction:row;align-items:center;gap:8px;font-weight:500}
+.wf-chk input{width:18px;height:18px}
+.wf-grid{grid-template-columns:repeat(auto-fit,minmax(220px,1fr));align-items:end}
+.wf-full{grid-column:1/-1}
+.wf-link{display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin:12px 0;padding:12px;border-radius:8px;background:#F4F7FB}
+.wf-link label{flex:1 1 300px}
+.wf-rv{padding:12px 0;border-top:1px solid var(--c-line,#DCE5F0)}
+.wf-st{padding:3px 10px;border-radius:12px;background:#E7F0FB;color:#0B3C7A;font-size:13px;font-weight:600}
+.wf-st.submitted{background:#E3F4EA;color:#15603A}
+.wf-st.overdue{background:#FCE8E6;color:#9b1c14}
+.wf-st.declined,.wf-st.cancelled{background:#EEF1F4;color:#4d5a66}
+.wf-ans{margin:8px 0;padding:12px 14px;border-radius:8px;background:#F4F7FB;white-space:pre-wrap;overflow-wrap:anywhere}
+.wf-hist{margin:0;padding:0;list-style:none}
+.wf-hist li{padding:8px 0 8px 14px;border-left:2px solid var(--c-line2,#c5d3e4)}
+.wf-hist p{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+
+.rm-draft{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 14px;border:1px solid #e3c27a;border-radius:8px;background:#FFF8E6;font-size:14px}
+.rm-draft span{flex:1 1 280px}
+.vh ul{margin:10px 0 0;padding:0;list-style:none;max-height:260px;overflow:auto;border:1px solid var(--c-line);border-radius:8px}
+.vh li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;font-size:14px}
+.vh li+li{border-top:1px solid var(--c-line)}
+.vh li span{flex:1 1 260px}
+.vh em{display:block;color:var(--c-mute);font-style:normal}
+/* thông báo luôn thấy được khi thao tác ở cuối hộp thoại dài */
+.wf-flash{position:sticky;top:0;z-index:3;padding:4px 0;background:var(--bg)}

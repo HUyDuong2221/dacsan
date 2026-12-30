@@ -1,7 +1,7 @@
 """Gửi bài cho Đặc san: biểu mẫu công khai + tra cứu tiến độ + xử lý của ban biên tập.
 
-Giao diện quản trị hiện chỉ dùng: xem bài, tải bản thảo, gửi email cho tác giả. API quyết định biên tập, phản biện,
-đưa vào mục lục vẫn giữ để bật lại sau.
+Vòng đời: gửi bài → xét duyệt → phản biện (routers/reviews.py) → quyết định → đưa vào mục lục. "Yêu cầu sửa": tác giả nộp
+bản sửa ở trang tra cứu (POST /submissions/revision), bản cũ giữ ở submission_files, bài quay lại Đang xét duyệt.
 
 Bản thảo lưu ở private_dir (không nằm trong /media nên không truy cập công khai),
 chỉ người có quyền xem bài gửi tải được qua API có đăng nhập.
@@ -11,19 +11,19 @@ import logging
 import os
 import re
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from ..services import audit, mailer, scanner
 from ..config import settings
 from ..db import get_db
 from ..models import (EMAIL_STATUSES, SUBMISSION_STATUSES, SUBMISSION_TRANSITIONS, EmailOutbox, Field, Issue,
-                      Submission, SubmissionHistory, TocEntry, User)
+                      Submission, SubmissionFile, SubmissionHistory, TocEntry, User)
 from ..security import client_ip, require, submit_limiter, track_limiter
 from ..services.util import slugify
 
@@ -54,6 +54,36 @@ def add_history(s: Submission, to_status: str, note: str, user: User | None = No
 
 
 # ---------- công khai ----------
+async def _store_manuscript(file: UploadFile, request: Request) -> tuple[str, str]:
+    """Kiểm tra và lưu bản thảo vào private_dir. Trả (tên tệp lưu, đường dẫn)."""
+    ext = os.path.splitext(file.filename or "")[1].lower()
+    if ext not in ALLOWED_EXT:
+        raise HTTPException(415, "Bản thảo phải là tệp Word (.doc, .docx), PDF hoặc .odt")
+
+    os.makedirs(settings.private_dir, exist_ok=True)
+    stored = f"{secrets.token_hex(12)}{ext}"
+    path = os.path.join(settings.private_dir, stored)
+    limit, size = settings.max_submission_mb * 1024 * 1024, 0
+    with open(path, "wb") as f:
+        while chunk := await file.read(1024 * 1024):
+            size += len(chunk)
+            if size > limit:
+                f.close()
+                os.remove(path)
+                raise HTTPException(413, f"Bản thảo vượt quá {settings.max_submission_mb}MB")
+            f.write(chunk)
+    if size == 0:
+        os.remove(path)
+        raise HTTPException(422, "Tệp bản thảo trống")
+    with open(path, "rb") as f:
+        head = f.read(8)
+    if not head.startswith(SIGNATURES[ext]):
+        os.remove(path)
+        raise HTTPException(415, f"Nội dung tệp không đúng định dạng {ext}. Hãy mở bằng Word hoặc trình đọc PDF rồi lưu lại.")
+    scanner.check_file(path, request, file.filename or stored, entity="submissions_public")
+    return stored, path
+
+
 @public_router.post("/submissions", status_code=201)
 async def submit(
     request: Request,
@@ -85,31 +115,7 @@ async def submit(
         raise HTTPException(422, "Tóm tắt cần từ 30 đến 5000 ký tự")
     if consent.strip().lower() not in {"true", "on", "1", "yes"}:
         raise HTTPException(422, "Bạn cần xác nhận cam kết bản quyền và chưa đăng ở nơi khác")
-    ext = os.path.splitext(file.filename or "")[1].lower()
-    if ext not in ALLOWED_EXT:
-        raise HTTPException(415, "Bản thảo phải là tệp Word (.doc, .docx), PDF hoặc .odt")
-
-    os.makedirs(settings.private_dir, exist_ok=True)
-    stored = f"{secrets.token_hex(12)}{ext}"
-    path = os.path.join(settings.private_dir, stored)
-    limit, size = settings.max_submission_mb * 1024 * 1024, 0
-    with open(path, "wb") as f:
-        while chunk := await file.read(1024 * 1024):
-            size += len(chunk)
-            if size > limit:
-                f.close()
-                os.remove(path)
-                raise HTTPException(413, f"Bản thảo vượt quá {settings.max_submission_mb}MB")
-            f.write(chunk)
-    if size == 0:
-        os.remove(path)
-        raise HTTPException(422, "Tệp bản thảo trống")
-    with open(path, "rb") as f:
-        head = f.read(8)
-    if not head.startswith(SIGNATURES[ext]):
-        os.remove(path)
-        raise HTTPException(415, f"Nội dung tệp không đúng định dạng {ext}. Hãy mở bằng Word hoặc trình đọc PDF rồi lưu lại.")
-    scanner.check_file(path, request, file.filename or stored, entity="submissions_public")
+    stored, path = await _store_manuscript(file, request)
 
     # Gửi lại (bấm hai lần, mạng chập chờn): trả mã cũ, không tạo hồ sơ thứ hai. Từ đây tới commit không có await nên
     # hai request đồng thời trong cùng tiến trình không chen vào giữa được.
@@ -174,15 +180,65 @@ def _queue_new_submission(db: Session, sub: Submission) -> list[int]:
             "Nếu bạn không gửi bài nào, vui lòng bỏ qua thư này.",
         ], ("Tra cứu bài gửi", mailer.site_url("/gui-bai/theo-doi")))
         ids.append(mailer.queue(db, sub.email, f"Đã nhận bản thảo (mã {sub.code})", text, "submission_received", page).id)
-    to = [a.strip() for a in settings.submission_notify_emails.split(",") if a.strip()]
-    if not to:  # chưa chỉ định hộp thư: báo mọi người xử lý được bài gửi
-        to = [u.email for u in db.scalars(select(User).where(User.is_active.is_(True), User.pending.is_(False)))
-              if u.can("submissions.decide")]
+    to = _editors(db)
     text, page = mailer.render(db, "Có bài gửi mới", [
         f"{sub.name} ({sub.email}) vừa gửi bài: {sub.title}", f"Mã tra cứu: {sub.code}",
-    ], ("Mở trang quản trị", mailer.site_url("/admin")))
+    ], ("Mở bài gửi", mailer.site_url(f"/admin?muc=submissions&bai={sub.id}")))
     ids += [mailer.queue(db, a, f"Bài gửi mới: {sub.title[:150]}", text, "submission_new", page).id for a in to]
     return ids
+
+
+def _editors(db: Session) -> list[str]:
+    """Hộp thư nhận tin về bài gửi: SUBMISSION_NOTIFY_EMAILS, để trống thì mọi người xử lý được bài gửi."""
+    to = [a.strip() for a in settings.submission_notify_emails.split(",") if a.strip()]
+    return to or [u.email for u in db.scalars(select(User).where(User.is_active.is_(True), User.pending.is_(False)))
+                  if u.can("submissions.decide")]
+
+
+def _find_by_code(db: Session, ip: str, email: str, code: str) -> Submission:
+    """Bài gửi theo email + mã tra cứu; sai thì tính vào giới hạn dò mã của địa chỉ IP."""
+    track_limiter.check(ip)
+    s = db.scalars(select(Submission).where(
+        Submission.code == code.strip().upper(), Submission.email == email.strip().lower())).first()
+    if not s:
+        track_limiter.record(ip)
+        raise HTTPException(404, "Không tìm thấy bài gửi với email và mã này")
+    return s
+
+
+@public_router.post("/submissions/revision")
+async def submit_revision(request: Request, bg: BackgroundTasks, email: str = Form(...), code: str = Form(...),
+                          note: str = Form(""), file: UploadFile = File(...), db: Session = Depends(get_db)):
+    """Tác giả nộp bản sửa khi bài đang ở "Yêu cầu sửa": thay bản thảo hiện hành, giữ bản cũ, bài về Đang xét duyệt."""
+    ip = client_ip(request)
+    submit_limiter.check(ip)
+    s = _find_by_code(db, ip, email, code)
+    if s.status != "revision":
+        raise HTTPException(409, "Bài này hiện không chờ bản sửa")
+    note = note.strip()
+    if len(note) > 2000:
+        raise HTTPException(422, "Ghi chú tối đa 2000 ký tự")
+    stored, path = await _store_manuscript(file, request)
+    db.refresh(s)
+    if s.status != "revision":  # bấm hai lần: lần trước đã nộp xong trong lúc tải tệp
+        os.remove(path)
+        raise HTTPException(409, "Bản sửa đã được nhận")
+    s.old_files.append(SubmissionFile(file_path=s.file_path, file_name=s.file_name))
+    s.file_path, s.file_name = stored, (file.filename or stored)[:300]
+    add_history(s, "reviewing", f"Tác giả nộp bản sửa: {s.file_name}" + (f"\nGhi chú của tác giả: {note}" if note else ""))
+    db.commit()
+    submit_limiter.record(ip)
+    try:
+        text, page = mailer.render(db, "Tác giả đã nộp bản sửa", [
+            f"{s.name} ({s.email}) vừa nộp bản sửa cho bài: {s.title}", f"Mã tra cứu: {s.code}",
+        ], ("Mở bài gửi", mailer.site_url(f"/admin?muc=submissions&bai={s.id}")))
+        ids = [mailer.queue(db, a, f"Bản sửa: {s.title[:150]}", text, "submission_revised", page).id for a in _editors(db)]
+        db.commit()
+        bg.add_task(mailer.deliver, ids)
+    except Exception:  # noqa: BLE001 - thư hỏng không làm mất bản sửa đã lưu
+        db.rollback()
+        log.exception("Không tạo được thư báo bản sửa")
+    return _track_dict(s)
 
 
 class TrackIn(BaseModel):
@@ -190,29 +246,39 @@ class TrackIn(BaseModel):
     code: str
 
 
-@public_router.post("/submissions/track")
-def track(body: TrackIn, request: Request, db: Session = Depends(get_db)):
-    ip = client_ip(request)
-    track_limiter.check(ip)
-    s = db.scalars(select(Submission).where(
-        Submission.code == body.code.strip().upper(), Submission.email == body.email.strip().lower())).first()
-    if not s:
-        track_limiter.record(ip)
-        raise HTTPException(404, "Không tìm thấy bài gửi với email và mã này")
+def _track_dict(s: Submission) -> dict:
     return {
         "code": s.code, "title": s.title, "status": s.status, "status_label": SUBMISSION_STATUSES.get(s.status, s.status),
-        "note": s.note_public, "created_at": _dt(s.created_at), "updated_at": _dt(s.updated_at),
+        "note": s.note_public, "can_revise": s.status == "revision", "max_mb": settings.max_submission_mb,
+        "created_at": _dt(s.created_at), "updated_at": _dt(s.updated_at),
     }
 
 
+@public_router.post("/submissions/track")
+def track(body: TrackIn, request: Request, db: Session = Depends(get_db)):
+    return _track_dict(_find_by_code(db, client_ip(request), body.email, body.code))
+
+
 # ---------- ban biên tập ----------
+OPEN_REVIEWS = ("invited", "accepted", "overdue")  # lượt phản biện chưa kết thúc
+
+
+def review_summary(s: Submission) -> dict:
+    """Đếm lượt phản biện. ready: đã có đánh giá, không còn ai đang phản biện, chờ ban biên tập quyết định."""
+    waiting = [r for r in s.reviews if r.status in OPEN_REVIEWS]
+    done = sum(r.status == "submitted" for r in s.reviews)
+    return {"open": len(waiting), "submitted": done, "overdue": sum(r.due_date < date.today() for r in waiting),
+            "ready": s.status == "in_review" and done > 0 and not waiting}
+
+
 def sub_dict(s: Submission) -> dict:
     return {
         "id": s.id, "code": s.code, "name": s.name, "email": s.email, "organization": s.organization, "phone": s.phone,
         "field_name": s.field_name, "title": s.title, "abstract": s.abstract, "file_name": s.file_name,
         "status": s.status, "status_label": SUBMISSION_STATUSES.get(s.status, s.status),
         "next_statuses": [{"value": k, "label": SUBMISSION_STATUSES[k]} for k in SUBMISSION_TRANSITIONS.get(s.status, [])],
-        "note_public": s.note_public, "note_internal": s.note_internal,
+        "note_public": s.note_public, "note_internal": s.note_internal, "reviews": review_summary(s),
+        "old_files": [{"id": f.id, "file_name": f.file_name, "replaced_at": _dt(f.replaced_at)} for f in s.old_files],
         "toc_entry": {
             "id": e.id, "slug": e.slug, "title": e.title, "page_label": e.page_label,
             "issue_id": e.issue_id, "issue_label": e.issue.label, "issue_published": e.issue.published,
@@ -223,7 +289,7 @@ def sub_dict(s: Submission) -> dict:
 
 @admin_router.get("")
 def list_submissions(status: str | None = None, db: Session = Depends(get_db)):
-    q = select(Submission).order_by(Submission.id.desc())
+    q = select(Submission).options(selectinload(Submission.reviews), selectinload(Submission.old_files)).order_by(Submission.id.desc())
     if status:
         q = q.where(Submission.status == status)
     return [sub_dict(s) for s in db.scalars(q)]
@@ -233,6 +299,14 @@ def list_submissions(status: str | None = None, db: Session = Depends(get_db)):
 def count_submissions(status: str = "new", db: Session = Depends(get_db)):
     """Số bài gửi theo trạng thái (mặc định: Mới nhận), cho số đếm cạnh mục "Bài gửi" trong menu quản trị."""
     return {"status": status, "count": db.scalar(select(func.count()).select_from(Submission).where(Submission.status == status)) or 0}
+
+
+@admin_router.get("/{sid}")
+def get_submission(sid: int, db: Session = Depends(get_db)):
+    s = db.get(Submission, sid)
+    if not s:
+        raise HTTPException(404, "Không tìm thấy bài gửi")
+    return sub_dict(s)
 
 
 class SubUpdate(BaseModel):
@@ -259,12 +333,14 @@ def update_submission(sid: int, body: SubUpdate, db: Session = Depends(get_db)):
 
 class DecisionIn(BaseModel):
     status: str
-    note: str
+    note: str  # nội bộ, vào lịch sử
+    message: str = ""  # nội dung gửi tác giả; để trống = không gửi thư
 
 
 @admin_router.post("/{sid}/decision")
-def decide(sid: int, body: DecisionIn, db: Session = Depends(get_db), user: User = DECIDE):
-    """Quyết định biên tập: chuyển trạng thái theo SUBMISSION_TRANSITIONS, bắt buộc ghi chú, ghi lịch sử."""
+def decide(sid: int, body: DecisionIn, request: Request, bg: BackgroundTasks, db: Session = Depends(get_db), user: User = DECIDE):
+    """Quyết định biên tập: chuyển trạng thái theo SUBMISSION_TRANSITIONS, bắt buộc ghi chú, ghi lịch sử. Có message thì
+    báo tác giả qua email và hiện ở trang tra cứu (kể cả khi chưa cấu hình SMTP)."""
     s = db.get(Submission, sid)
     if not s:
         raise HTTPException(404, "Không tìm thấy bài gửi")
@@ -276,9 +352,30 @@ def decide(sid: int, body: DecisionIn, db: Session = Depends(get_db), user: User
     if body.status not in SUBMISSION_TRANSITIONS.get(s.status, []):
         frm, to = SUBMISSION_STATUSES.get(s.status, s.status), SUBMISSION_STATUSES[body.status]
         raise HTTPException(422, f"Không thể chuyển từ “{frm}” sang “{to}”")
+    message = body.message.strip()
+    if len(message) > 5000:
+        raise HTTPException(422, "Nội dung gửi tác giả tối đa 5000 ký tự")
     add_history(s, body.status, note[:5000], user)
+    label, row = SUBMISSION_STATUSES[body.status], None
+    if message:
+        s.note_public = message
+        row = _queue_reply(db, s, f"Kết quả xử lý bài gửi (mã {s.code}): {label}", message)
+    audit.note(request, f"{s.title[:200]} → {label}")
     db.commit()
-    return sub_dict(s)
+    if row:
+        bg.add_task(mailer.deliver, [row.id])
+    return {**sub_dict(s), "email_status": row.status if row else None}
+
+
+def _queue_reply(db: Session, s: Submission, subject: str, message: str) -> EmailOutbox:
+    """Thư ban biên tập gửi tác giả."""
+    link = ("Nộp bản sửa", mailer.site_url("/gui-bai/theo-doi")) if s.status == "revision" else (
+        "Tra cứu bài gửi", mailer.site_url("/gui-bai/theo-doi"))
+    text, page = mailer.render(db, "Thông báo về bài gửi", [
+        f"Kính gửi {s.name},", message, f"Bài viết: {s.title}\nMã tra cứu: {s.code}",
+    ], link)
+    return mailer.queue(db, s.email, subject, text, "submission_reply", page,
+                        meta={"submission_code": s.code, "message": message})
 
 
 class EmailIn(BaseModel):
@@ -319,11 +416,7 @@ def send_email(sid: int, body: EmailIn, request: Request, bg: BackgroundTasks, d
         raise HTTPException(422, "Tiêu đề email cần từ 1 đến 300 ký tự")
     if not message or len(message) > 5000:
         raise HTTPException(422, "Nội dung email cần từ 1 đến 5000 ký tự")
-    text, page = mailer.render(db, "Thông báo về bài gửi", [
-        f"Kính gửi {s.name},", message, f"Bài viết: {s.title}\nMã tra cứu: {s.code}",
-    ], ("Tra cứu bài gửi", mailer.site_url("/gui-bai/theo-doi")))
-    row = mailer.queue(db, s.email, subject, text, "submission_reply", page,
-                       meta={"submission_code": s.code, "message": message})
+    row = _queue_reply(db, s, subject, message)
     if mailer.configured(db):
         s.note_public = message
         add_history(s, "replied" if s.status == "new" else s.status, f"Gửi email cho tác giả: {subject}", user)
@@ -416,12 +509,14 @@ def get_history(sid: int, db: Session = Depends(get_db)):
 
 
 @admin_router.get("/{sid}/file")
-def download_file(sid: int, db: Session = Depends(get_db)):
+def download_file(sid: int, old: int | None = None, db: Session = Depends(get_db)):
+    """Tải bản thảo hiện hành; ?old=<id> là một bản cũ của chính bài này."""
     s = db.get(Submission, sid)
-    path = os.path.join(settings.private_dir, os.path.basename(s.file_path)) if s else ""
-    if not s or not os.path.isfile(path):
+    f = s if s and old is None else next((x for x in s.old_files if x.id == old), None) if s else None
+    path = os.path.join(settings.private_dir, os.path.basename(f.file_path)) if f else ""
+    if not f or not os.path.isfile(path):
         raise HTTPException(404, "Không tìm thấy bản thảo")
-    return FileResponse(path, filename=s.file_name)
+    return FileResponse(path, filename=f.file_name)
 
 
 @admin_router.delete("/{sid}", status_code=204, dependencies=[Depends(require("submissions.delete"))])
@@ -429,9 +524,10 @@ def delete_submission(sid: int, db: Session = Depends(get_db)):
     s = db.get(Submission, sid)
     if not s:
         raise HTTPException(404, "Không tìm thấy bài gửi")
-    try:
-        os.remove(os.path.join(settings.private_dir, os.path.basename(s.file_path)))
-    except OSError:
-        pass
+    for f in [s, *s.old_files]:
+        try:
+            os.remove(os.path.join(settings.private_dir, os.path.basename(f.file_path)))
+        except OSError:
+            pass
     db.delete(s)
     db.commit()

@@ -25,6 +25,9 @@ import TwoFactor from '@/components/admin/TwoFactor';
 import Sessions from '@/components/admin/Sessions';
 import Portal from '@/components/ui/Portal';
 import { PASSWORD_HINT } from '@/components/admin/password';
+import Dashboard from '@/components/admin/Dashboard';
+import { pushTab, readParam } from '@/components/admin/adminUrl';
+import { clearDrafts, setDraftOwner } from '@/components/admin/drafts';
 import { get } from '@/lib/api';
 import useCardTables from '@/components/admin/useCardTables';
 import './admin.css';
@@ -34,9 +37,13 @@ const SESSION = 'session'; // dấu hiệu đã đăng nhập; token thật nằ
 export default function Admin() {
   const [token, setToken] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
-  const [tab, setTabRaw] = useState('issues');
-  const [pwView, setPwView] = useState(false); // trang Đổi mật khẩu (vẫn nằm trong khung quản trị)
-  const setTab = (k: string) => { setPwView(false); setTabRaw(k); };
+  const [tab, setTabRaw] = useState(() => readParam('muc') || 'dashboard'); // địa chỉ /admin?muc=..., 'password' = Tài khoản của tôi
+  const setTab = (k: string, extra?: Record<string, string>) => { pushTab(k, extra); setTabRaw(k); };
+  useEffect(() => {
+    const onPop = () => setTabRaw(readParam('muc') || 'dashboard');
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
   const [menuOpen, setMenuOpen] = useState<Record<string, boolean>>({});
   const [me, setMe] = useState<Me | null>(null);
   const [q, setQ] = useState('');
@@ -76,7 +83,7 @@ export default function Admin() {
 
   // Điện thoại: menu trái là ngăn kéo, mở bằng nút ở thanh trên cùng.
   const [navOpen, setNavOpen] = useState(false);
-  const go = (k: string) => { setTab(k); setNavOpen(false); window.scrollTo({ top: 0 }); };
+  const go = (k: string, extra?: Record<string, string>) => { setTab(k, extra); setNavOpen(false); window.scrollTo({ top: 0 }); };
   useEffect(() => {
     if (!navOpen) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setNavOpen(false); };
@@ -113,10 +120,12 @@ export default function Admin() {
 
   function logout() {
     adm('/auth/logout', '', { method: 'POST' }).catch(() => {}); // thu hồi phiên ở máy chủ và xóa cookie
-    setToken(null); setExpired(false);
+    clearDrafts();
+    setToken(null); setMe(null); setExpired(false);
   }
 
 
+  setDraftOwner(token && me ? me.email : '');
   if (!ready) return null;
   if (!token)
     return (
@@ -133,7 +142,7 @@ export default function Admin() {
   const tabs = RESOURCES.filter((r) => can(...(TAB_PERMS[r.key] || [])));
   const views = tabs.filter((r) => !SUBMENUS[r.key]); // mục có trang riêng (mục cha chỉ để mở menu con)
   // vai trò chưa được cấp chức năng nào: chỉ còn trang tài khoản
-  const cur: ResourceDef = pwView || !views.length ? { key: 'password', title: 'Tài khoản của tôi', fields: [] } : views.find((r) => r.key === tab) || views[0];
+  const cur: ResourceDef = tab === 'password' || !views.length ? { key: 'password', title: 'Tài khoản của tôi', fields: [] } : views.find((r) => r.key === tab) || views[0];
   // thiếu quyền thì bớt nút thêm/sửa/xóa và khóa ô Công bố (ví dụ chỉ có quyền mục lục: xem danh sách số, vào "Mục lục")
   const res = limitResource(cur, can);
 
@@ -173,7 +182,7 @@ export default function Admin() {
           {newSubs + pendingUsers > 0 && <i aria-hidden="true" />}
         </button>
         <b>{cur.title}</b>
-        <button type="button" className="adm-top-av" aria-label="Tài khoản của tôi" onClick={() => { setPwView(true); window.scrollTo({ top: 0 }); }}>{initials(who)}</button>
+        <button type="button" className="adm-top-av" aria-label="Tài khoản của tôi" onClick={() => { setTab('password'); window.scrollTo({ top: 0 }); }}>{initials(who)}</button>
       </div>
       <div className="adm-shell">
         {navOpen && <div className="adm-scrim" onClick={() => setNavOpen(false)} />}
@@ -238,7 +247,7 @@ export default function Admin() {
               <div><b>{who}</b><span>{me.role_name}</span></div>
             </div>
             <div className="adm-row2">
-              <button type="button" className={'adm-gbtn' + (pwView ? ' on' : '')} aria-current={pwView ? 'page' : undefined} onClick={() => { setPwView(true); setNavOpen(false); window.scrollTo({ top: 0 }); }}>Tài khoản</button>
+              <button type="button" className={'adm-gbtn' + (cur.key === 'password' ? ' on' : '')} aria-current={cur.key === 'password' ? 'page' : undefined} onClick={() => { setTab('password'); setNavOpen(false); window.scrollTo({ top: 0 }); }}>Tài khoản</button>
               <button type="button" className="adm-gbtn" onClick={logout}>Đăng xuất</button>
             </div>
           </div>
@@ -254,7 +263,7 @@ export default function Admin() {
           {me.weak_password && (
             <div className="adm-weakpw" role="status">
               <span>Mật khẩu của bạn chưa đạt chính sách mật khẩu hiện hành. Hãy đổi mật khẩu mới: {PASSWORD_HINT.charAt(0).toLowerCase() + PASSWORD_HINT.slice(1)}</span>
-              {cur.key !== 'password' && <button type="button" className="btn sm" onClick={() => { setPwView(true); window.scrollTo({ top: 0 }); }}>Đổi mật khẩu</button>}
+              {cur.key !== 'password' && <button type="button" className="btn sm" onClick={() => { setTab('password'); window.scrollTo({ top: 0 }); }}>Đổi mật khẩu</button>}
             </div>
           )}
           <div className="adm-body" key={'b-' + cur.key}>
@@ -267,6 +276,8 @@ export default function Admin() {
             {!tabs.length && <p className="muted" style={{ marginTop: 0 }}>Vai trò của bạn chưa được cấp chức năng nào. Hãy liên hệ quản trị viên.</p>}
             {cur.key === 'password' ? (
               <AccountPage me={me} token={token} onSaved={(p) => setMe({ ...me, ...p })} onAuthError={sessionLost} />
+            ) : cur.key === 'dashboard' ? (
+              <Dashboard token={token} go={go} onAuthError={sessionLost} />
             ) : cur.key === 'roles' ? (
               <RoleAdmin token={token} onAuthError={sessionLost} />
             ) : cur.key === 'spotlights' ? (

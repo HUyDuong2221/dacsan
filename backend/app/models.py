@@ -1,7 +1,7 @@
 import secrets
 from datetime import date, datetime
 
-from sqlalchemy import (JSON, BigInteger, Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, false,
+from sqlalchemy import (JSON, BigInteger, Boolean, Date, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, false,
                         func)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -99,6 +99,8 @@ class Issue(Stamped, Base):
     published: Mapped[bool] = mapped_column(Boolean, default=False)
     featured: Mapped[bool] = mapped_column(Boolean, default=False)  # tiêu điểm trên trang chủ
     notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # đã gửi thư báo số mới (Alembic 0007)
+    # hẹn giờ công bố (Alembic 0019): services/scheduler.py tự công bố khi đến giờ rồi xóa giá trị này
+    publish_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     entries: Mapped[list["TocEntry"]] = relationship(
         back_populates="issue", cascade="all, delete-orphan", passive_deletes=True
@@ -181,6 +183,7 @@ REVIEW_STATUSES = {
     "declined": "Từ chối phản biện",
     "submitted": "Đã nộp",
     "overdue": "Quá hạn",
+    "cancelled": "Đã hủy",  # ban biên tập hủy lời mời, liên kết hết hiệu lực
 }
 
 # Khuyến nghị của phản biện viên (không chấm điểm).
@@ -220,6 +223,10 @@ class Submission(Stamped, Base):
     history: Mapped[list["SubmissionHistory"]] = relationship(
         cascade="all, delete-orphan", passive_deletes=True, order_by="SubmissionHistory.id"
     )
+    # các bản thảo cũ, sau khi tác giả nộp bản sửa (bản hiện hành là file_path/file_name)
+    old_files: Mapped[list["SubmissionFile"]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True, order_by="SubmissionFile.id"
+    )
 
 
 # Các bảng dưới đây do Alembic tạo (app/migrations), init_db() không create_all chúng.
@@ -246,6 +253,18 @@ class Review(Stamped, Base):
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     submission: Mapped[Submission] = relationship(back_populates="reviews")
+
+
+class SubmissionFile(Base):
+    """Bản thảo cũ của một bài gửi, giữ lại khi tác giả nộp bản sửa (Alembic 0019)."""
+
+    __tablename__ = "submission_files"
+    __table_args__ = {"info": ALEMBIC_INFO}
+    id: Mapped[int] = mapped_column(primary_key=True)
+    submission_id: Mapped[int] = mapped_column(ForeignKey("submissions.id", ondelete="CASCADE"), index=True)
+    file_path: Mapped[str] = mapped_column(String(100))
+    file_name: Mapped[str] = mapped_column(String(300))
+    replaced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class SubmissionHistory(Base):
@@ -312,6 +331,22 @@ class Post(Stamped, Base):
     cover_url: Mapped[str | None] = mapped_column(String(500), nullable=True)  # ảnh bìa (Alembic 0013); trống = ảnh đầu tiên trong bài
     published_at: Mapped[date | None] = mapped_column(Date, nullable=True)
     published: Mapped[bool] = mapped_column(Boolean, default=False)
+    # hẹn giờ công bố (Alembic 0019): services/scheduler.py tự công bố khi đến giờ rồi xóa giá trị này
+    publish_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ContentVersion(Base):
+    """Bản cũ của nội dung, lưu mỗi lần sửa (crud(versions=...)). data: giá trị các trường được theo dõi TRƯỚC khi sửa;
+    user_name: người đã lưu bản mới đè lên. Không có khóa ngoại vì entity là nhiều bảng khác nhau."""
+
+    __tablename__ = "content_versions"
+    __table_args__ = (Index("ix_content_versions_entity", "entity", "entity_id"), {"info": ALEMBIC_INFO})
+    id: Mapped[int] = mapped_column(primary_key=True)
+    entity: Mapped[str] = mapped_column(String(40))  # đoạn đường dẫn API: issues, toc-entries, posts, activities, pages
+    entity_id: Mapped[int] = mapped_column(Integer)
+    data: Mapped[dict] = mapped_column(JSON)
+    user_name: Mapped[str] = mapped_column(String(255), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 # Vị trí đặt banner trên trang chủ (theo thứ tự từ trên xuống); frontend: lib/banners.ts
@@ -393,7 +428,8 @@ EMAIL_KINDS = {
     "reset_password": "Đặt lại mật khẩu", "register_admin": "Báo có đăng ký tài khoản", "account_approved": "Tài khoản được duyệt",
     "subscribe_confirm": "Xác nhận đăng ký nhận tin", "new_issue": "Thư báo số mới", "test": "Thư thử",
     "submission_reply": "Phản hồi bài gửi", "submission_received": "Xác nhận đã nhận bài gửi",
-    "submission_new": "Báo có bài gửi mới", "backup_alert": "Cảnh báo sao lưu",
+    "submission_new": "Báo có bài gửi mới", "submission_revised": "Báo có bản sửa",
+    "review_invite": "Mời phản biện", "review_reminder": "Nhắc hạn phản biện", "backup_alert": "Cảnh báo sao lưu",
 }
 
 

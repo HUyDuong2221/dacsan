@@ -13,7 +13,7 @@ PERMISSION_GROUPS = [
     {"title": "Số đặc san và mục lục", "items": [
         {"key": "issues.manage", "label": "Tạo, sửa số đặc san", "requires": ["toc.edit"],
          "hint": "Gồm tạo, sửa mục lục, toàn văn và tạo mục lục từ PDF. Số đã công bố cần thêm quyền Công bố."},
-        {"key": "issues.publish", "label": "Công bố, gỡ công bố số", "requires": ["issues.manage"],
+        {"key": "issues.publish", "label": "Công bố, hẹn giờ, gỡ công bố số", "requires": ["issues.manage"],
          "hint": "Gồm sửa số và mục lục đã công bố. Lần công bố đầu tự gửi thư báo số mới."},
         {"key": "issues.delete", "label": "Xóa số đặc san", "requires": ["issues.manage"],
          "hint": "Gồm xóa dòng mục lục."},
@@ -22,13 +22,14 @@ PERMISSION_GROUPS = [
     ]},
     {"title": "Bài viết", "items": [
         {"key": "posts.manage", "label": "Đăng bài: soạn, sửa bài viết", "hint": "Gồm tạo nội dung từ PDF. Bài đã công bố cần thêm quyền Công bố."},
-        {"key": "posts.publish", "label": "Công bố, gỡ công bố bài viết", "requires": ["posts.manage"]},
+        {"key": "posts.publish", "label": "Công bố, hẹn giờ, gỡ công bố bài viết", "requires": ["posts.manage"]},
         {"key": "posts.delete", "label": "Xóa bài viết", "requires": ["posts.manage"]},
     ]},
     {"title": "Bài gửi", "items": [
         {"key": "submissions.view", "label": "Xem bài gửi", "hint": "Thông tin tác giả, bản thảo, email đã gửi."},
         {"key": "submissions.review", "label": "Phân công phản biện, nhắc hạn", "requires": ["submissions.view"]},
-        {"key": "submissions.decide", "label": "Gửi email phản hồi tác giả", "hint": "Gồm ghi chú nội bộ trên bài gửi.",
+        {"key": "submissions.decide", "label": "Quyết định biên tập, phản hồi tác giả",
+         "hint": "Gồm chuyển trạng thái bài, gửi email, đưa vào mục lục, ghi chú nội bộ.",
          "requires": ["submissions.view"]},
         {"key": "submissions.delete", "label": "Xóa bài gửi và bản thảo", "requires": ["submissions.view"]},
     ]},
