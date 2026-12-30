@@ -4,20 +4,22 @@ import { notFound } from 'next/navigation';
 import { fmtDate, getOrNull } from '@/lib/api';
 import '../post.css';
 
-type Props = { params: { slug: string } };
+type Props = { params: Promise<{ slug: string }> };
 
 async function load(slug: string) {
   return /^[a-z0-9-]{1,200}$/.test(slug) ? getOrNull(`/posts/${slug}`) : null;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const p = await load(params.slug);
+  const { slug } = await params;
+  const p = await load(slug);
   if (!p) return { title: 'Không tìm thấy bài viết' };
   return { title: p.title, description: p.excerpt || undefined, ...(p.author ? { authors: [{ name: p.author }] } : {}) };
 }
 
 export default async function PostPage({ params }: Props) {
-  const p = await load(params.slug);
+  const { slug } = await params;
+  const p = await load(slug);
   if (!p) notFound();
   const toc: { id: string; text: string; level: number }[] = p.toc || [];
   return (

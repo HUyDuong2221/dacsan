@@ -4,19 +4,21 @@ import { notFound } from 'next/navigation';
 import { fmtDate, getOrNull } from '@/lib/api';
 import '@/components/site/listing.css';
 
-type Props = { params: { id: string } };
+type Props = { params: Promise<{ id: string }> };
 
 async function load(id: string) {
   return /^\d+$/.test(id) ? getOrNull(`/activities/${id}`) : null;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const a = await load(params.id);
+  const { id } = await params;
+  const a = await load(id);
   return { title: a ? a.title : 'Không tìm thấy' };
 }
 
 export default async function NewsDetail({ params }: Props) {
-  const a = await load(params.id);
+  const { id } = await params;
+  const a = await load(id);
   if (!a) notFound();
   return (
     <div className="wrap page lst">

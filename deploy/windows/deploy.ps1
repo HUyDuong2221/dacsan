@@ -2,7 +2,7 @@
 #
 # Cần cài sẵn:
 #   - Python 3.10–3.13  (khi cài chọn "Install for all users" và "Add to PATH")
-#   - Node.js 20        (bản cài .msi)
+#   - Node.js 20.9+     (bản cài .msi)
 #   - PostgreSQL 13 trở lên (bản cài EDB)
 #
 # Tạo database một lần trong "SQL Shell (psql)" (mật khẩu phải trùng POSTGRES_PASSWORD trong deploy\windows\.env):
@@ -135,7 +135,7 @@ foreach ($p in $PyBase, $NodeExe) {
         Stop-Deploy "'$p' nằm trong thư mục người dùng, tài khoản dịch vụ không đọc được. Hãy cài cho mọi người dùng (all users)."
     }
 }
-if ([int](& node -p "process.versions.node.split('.')[0]") -lt 18) { Stop-Deploy 'Cần Node.js 18 trở lên (khuyên dùng 20)' }
+if ([version](& node -p "process.versions.node") -lt [version]'20.9.0') { Stop-Deploy 'Cần Node.js 20.9 trở lên (khuyên dùng 22)' }
 
 # ---------- build frontend (bản đang chạy không bị ảnh hưởng) ----------
 Write-Step 'Build frontend'

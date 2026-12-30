@@ -3,7 +3,7 @@
 #
 # Cần cài sẵn (cho toàn hệ thống, không dùng nvm/pyenv trong thư mục cá nhân):
 #   - Python 3.10–3.13 kèm venv      (Ubuntu: apt install python3 python3-venv)
-#   - Node.js 20 và npm              (https://nodejs.org hoặc NodeSource)
+#   - Node.js 20.9+ và npm              (https://nodejs.org hoặc NodeSource)
 #   - PostgreSQL 13 trở lên          (Ubuntu: apt install postgresql postgresql-contrib)
 #
 # Tạo database một lần (mật khẩu phải trùng POSTGRES_PASSWORD trong deploy/linux/.env):
@@ -119,7 +119,7 @@ API_URL="http://127.0.0.1:$BACKEND_PORT"
 step "Kiểm tra phần mềm"
 for c in python3 node npm systemctl curl; do command -v "$c" >/dev/null || die "Chưa cài $c"; done
 python3 -c 'import sys; sys.exit(0 if (3,10) <= sys.version_info[:2] <= (3,13) else 1)' || die "Cần Python 3.10–3.13"
-[ "$(node -p 'process.versions.node.split(".")[0]')" -ge 18 ] || die "Cần Node.js 18 trở lên (khuyên dùng 20)"
+node -e 'const [a,b]=process.versions.node.split(".").map(Number); process.exit(a>20||(a===20&&b>=9)?0:1)' || die "Cần Node.js 20.9 trở lên (khuyên dùng 22)"
 NODE_BIN="$(readlink -f "$(command -v node)")"
 [[ "$NODE_BIN" != /home/* && "$NODE_BIN" != /root/* ]] || die "Node.js đang nằm trong thư mục cá nhân ($NODE_BIN). Hãy cài cho toàn hệ thống."
 

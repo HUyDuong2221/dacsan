@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { track } from '@/lib/track';
 import './pdf-reader.css';
 
@@ -28,7 +28,7 @@ type Hit = { p: number; a: number; b: number };
 const normPart = (s: string) => s.normalize('NFC').toLocaleLowerCase('vi').replace(/\s/g, ' ');
 const normQuery = (s: string) => normPart(s.trim()).replace(/ +/g, ' ');
 
-const P: Record<string, JSX.Element> = {
+const P: Record<string, ReactElement> = {
   back: <path d="M19 12H5m6-6-6 6 6 6" />,
   side: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></>,
   toc: <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />,

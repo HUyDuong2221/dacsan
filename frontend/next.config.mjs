@@ -33,6 +33,9 @@ const securityHeaders = [
 const nextConfig = {
   output: 'standalone',
   poweredByHeader: false,
+  // Luôn đặt thẻ meta trong <head> như trước: từ Next 15.2 thẻ có thể bị đẩy xuống thân trang, trình thu thập
+  // không chạy JS (Zalo...) sẽ không thấy thẻ chia sẻ.
+  htmlLimitedBots: /.*/,
   // pdf.js (đọc PDF trên điện thoại) có nhánh Node đòi gói "canvas"; trên trình duyệt không cần.
   webpack: (config) => {
     config.resolve.alias.canvas = false;

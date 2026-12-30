@@ -6,10 +6,11 @@ import PreviewBar from '@/components/site/PreviewBar';
 import TrackView from '@/components/site/TrackView';
 import ArticleReader from '@/components/reader/ArticleReader';
 
-type Props = { params: { slug: string } };
+type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const a = await getOrNull(`/articles/${params.slug}${previewQS()}`);
+  const { slug } = await params;
+  const a = await getOrNull(`/articles/${slug}${await previewQS()}`);
   if (!a) return { title: 'Không tìm thấy bài viết' };
   const base = { title: a.title, description: a.description, ...(a.author ? { authors: [{ name: a.author }] } : {}) };
   if (a.preview) return { ...base, robots: { index: false, follow: false } };
@@ -37,7 +38,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function ArticlePage({ params }: Props) {
-  const a = await getOrNull(`/articles/${params.slug}${previewQS()}`);
+  const { slug } = await params;
+  const a = await getOrNull(`/articles/${slug}${await previewQS()}`);
   if (!a) notFound();
   return (
     <>

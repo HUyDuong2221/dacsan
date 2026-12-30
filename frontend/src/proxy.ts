@@ -21,7 +21,7 @@ async function underMaintenance() {
   return seen.active;
 }
 
-export async function middleware(req: NextRequest) {
+export async function proxy(req: NextRequest) {
   if (req.nextUrl.pathname === '/bao-tri' || !(await underMaintenance())) return NextResponse.next();
   const url = req.nextUrl.clone();
   url.pathname = '/bao-tri';

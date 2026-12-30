@@ -119,3 +119,31 @@ Chỉ sửa tên và tác giả; đường dẫn bài giữ nguyên nên không 
   - [x] Bài không tác giả, không số trang: không có dấu thừa, không có "undefined".
   - [x] Tắt: không canonical, sitemap rỗng, robots không khai sitemap. Bật: đủ cả ba.
   - [ ] Chưa dán thử liên kết vào Zalo/Facebook (cần bản triển khai công khai).
+
+## T7b. Nâng Next.js — nhánh `dot1/t7-nextjs` (30/12/2026)
+
+**Chọn 16.5.3** (bản LTS đang hoạt động theo nextjs.org/support-policy). 14 đã hết hỗ trợ; 15 chỉ còn vá bảo mật đến
+31/01/2027. Đã đọc hướng dẫn nâng cấp chính thức 14→15 và 15→16.
+
+Thay đổi phá vỡ tương thích và cách xử lý:
+- React 18.3 → 19.3 (cả kiểu TypeScript).
+- `params`, `searchParams`, `cookies()`, `headers()` thành bất đồng bộ: sửa các trang và `previewQS()`.
+- `middleware.ts` đổi tên thành `proxy.ts` (chạy bằng Node).
+- Turbopack là mặc định: **giữ webpack** (`--webpack` trong `dev` và `build`) để không đổi cấu hình build.
+- Thẻ meta có thể bị chèn sau `<head>`: tắt bằng `htmlLimitedBots`.
+- Node tối thiểu 20.9 (hai kịch bản triển khai không Docker nay kiểm tra đúng mức này).
+
+**Quay lại bản cũ:** Docker: `git revert` commit này (hoặc về nhánh trước) rồi `up -d --build`; không đổi dữ liệu nên
+không cần khôi phục gì. Không Docker: chạy lại kịch bản triển khai từ mã cũ.
+
+- Kiểm tra: kiểm tra kiểu, build bản chạy thật, `next dev` khởi động đạt; `npm audit` không còn báo `next`. Trên stack
+  riêng, khung máy tính và điện thoại giả lập:
+  - [x] Đăng nhập, gửi bài, tìm kiếm, mở PDF, điều hướng và quay lại, tải tệp.
+  - [x] Xem trước số chưa công bố, trang bảo trì, trang 404, header bảo mật, thẻ chia sẻ.
+  - [ ] Chưa thử điện thoại thật, chưa thử triển khai không Docker.
+
+**Còn lại:** Node 20 đã hết hạn hỗ trợ (30/04/2026), nên lên Node 22 ở một việc riêng. `npm audit` còn báo `es-toolkit`
+(qua CKEditor) và `tar`, ngoài phạm vi T7.
+
+**Gộp T7a và T7b:** hai nhánh tách từ cùng một điểm nên sẽ xung đột ở `package.json`, `package-lock.json`, `CLAUDE.md`,
+`docs/NHAT-KY.md`. Giữ cả hai phần; tạo lại lockfile bằng `npm install` rồi build và thử lại PDF trước khi phát hành.
