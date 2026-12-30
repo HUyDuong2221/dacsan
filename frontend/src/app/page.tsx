@@ -35,7 +35,7 @@ export default async function Home() {
   const toc = articles.slice(0, 5).map((a) => ({ slug: a.slug, title: a.title, page: a.page_label || '' }));
 
   // Chuyên mục lấy từ data; mỗi chuyên mục liệt kê các số đặc san thuộc chuyên mục đó.
-  // Chuyên mục chưa có số nào thì không hiện tab (tab trống); số đếm ở dải thống kê vẫn tính mọi chuyên mục.
+  // Chuyên mục chưa có số nào thì không hiện tab (tab trống).
   const topics: HomeProps['topics'] = (d.topics || []).filter((t: any) => t.count > 0).map((t: any) => ({
     name: t.name,
     count: t.count,
@@ -60,7 +60,7 @@ export default async function Home() {
 
   const stats = [
     { v: String(d.stats?.issue_count ?? issues.length), l: 'số đặc san\nđã phát hành' },
-    { v: String(d.stats?.article_count ?? 0), l: `bài viết theo\n${(d.topics || []).length} chuyên mục` },
+    { v: String(d.stats?.article_count ?? 0), l: 'bài viết\nđã đăng' },
     { v: latest?.page_count ? String(latest.page_count) : '—', l: 'trang trong\nsố mới nhất' },
     { v: '3', l: 'tháng\nmột kỳ' },
   ];
