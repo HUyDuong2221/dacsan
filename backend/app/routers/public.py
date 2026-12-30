@@ -5,6 +5,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from ..config import settings
 from ..db import get_db
 from ..models import BANNER_POSITIONS, Activity, Banner, Field, Issue, Page, Post, Setting, Spotlight, TocEntry
 from ..security import chat_limiter, client_ip, preview_issue_id, search_limiter
@@ -148,9 +149,25 @@ def like(col, q: str):
 
 
 # ---------- endpoints ----------
+# Ô thông tin chân trang: chỗ còn để trong ngoặc vuông ("[Số nhà, đường]", "[email]") là chữ mẫu, không được ra website.
+CONTACT_KEYS = ("contact", "license", "address", "phone", "email", "license_no", "license_authority", "license_date")
+PLACEHOLDER_RE = re.compile(r"\[[^\]]*\]")
+
+
 @router.get("/site")
 def site(db: Session = Depends(get_db)):
-    return {s.key: s.value for s in db.scalars(select(Setting))}
+    out = {s.key: s.value for s in db.scalars(select(Setting))}
+    for k in CONTACT_KEYS:  # bỏ cả dòng còn chữ mẫu
+        if k in out:
+            out[k] = "\n".join(x for x in (out[k] or "").splitlines() if x.strip() and not PLACEHOLDER_RE.search(x))
+    return out
+
+
+@router.get("/features")
+def features(db: Session = Depends(get_db)):
+    """Phần nào đang bật trên website: trợ lý (cấu hình máy chủ) và mục Nghiên cứu – Trao đổi (khi đã có bài)."""
+    has_research = db.scalar(published_articles().where(TocEntry.is_research.is_(True)).limit(1)) is not None
+    return {"assistant": settings.assistant_enabled, "research": has_research}
 
 
 @router.get("/home")
@@ -400,6 +417,8 @@ def _reply(answer: str, link: str | None = None, rows=()) -> dict:
 @router.post("/chat")
 def chat(body: ChatIn, request: Request, db: Session = Depends(get_db)):
     """Trợ lý tra cứu dựa trên tìm kiếm (chưa dùng LLM), xem services/chat_search.py."""
+    if not settings.assistant_enabled:
+        raise HTTPException(404, "Trợ lý đang tạm tắt. Bạn dùng trang Tìm kiếm nhé.")
     ip = client_ip(request)
     chat_limiter.check(ip)
     chat_limiter.record(ip)

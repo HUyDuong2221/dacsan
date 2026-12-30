@@ -42,6 +42,8 @@ class Settings(BaseSettings):
     clamav_port: int = 3310
     clamav_fail_open: bool = False  # máy quét lỗi/chưa sẵn sàng: false = từ chối tệp (an toàn), true = vẫn nhận
     # Sao lưu: thư mục chứa bản sao lưu do container backup tạo (volume backups)
+    # Trợ lý Đặc san (nút chat và API /public/chat). Mặc định tắt; bật khi bộ câu kiểm thử đã đạt.
+    assistant_enabled: bool = False
     backup_dir: str = "/backups"
     # Nhận email khi sao lưu lỗi hoặc quá hạn, cách nhau bằng dấu phẩy. Để trống: không gửi (xem services/backup_alert.py).
     backup_alert_emails: str = ""

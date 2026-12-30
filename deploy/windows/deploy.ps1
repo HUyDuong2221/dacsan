@@ -78,6 +78,7 @@ SMTP_PASSWORD=
 SMTP_FROM=
 SMTP_SECURITY=starttls
 BACKUP_ALERT_EMAILS=
+ASSISTANT_ENABLED=false
 
 CLAMAV_HOST=
 CLAMAV_FAIL_OPEN=false
@@ -201,6 +202,7 @@ $backendEnv = [ordered]@{
     SMTP_FROM        = Get-Cfg 'SMTP_FROM'
     SMTP_SECURITY    = Get-Cfg 'SMTP_SECURITY' 'starttls'
     BACKUP_ALERT_EMAILS = Get-Cfg 'BACKUP_ALERT_EMAILS'
+    ASSISTANT_ENABLED = Get-Cfg 'ASSISTANT_ENABLED' 'false'
     SITE_URL         = Get-Cfg 'SITE_URL' "http://localhost:$WebPort"
     CLAMAV_HOST      = Get-Cfg 'CLAMAV_HOST'
     CLAMAV_FAIL_OPEN = Get-Cfg 'CLAMAV_FAIL_OPEN' 'false'

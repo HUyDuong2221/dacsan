@@ -5,7 +5,8 @@ import { useState } from 'react';
 type Msg = { from: 'u' | 'b'; text: string; link?: string | null; articles?: any[] };
 const CHIPS = ['Bài trong số mới nhất', 'Chuyển đổi số', 'Thể lệ gửi bài'];
 
-export default function ChatWidget() {
+// assistant=false (mặc định trên máy chủ): không có nút trợ lý, chỉ còn nút về đầu trang.
+export default function ChatWidget({ assistant }: { assistant: boolean }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
@@ -33,7 +34,7 @@ export default function ChatWidget() {
 
   return (
     <>
-      {open && (
+      {assistant && open && (
         <div className="chat" role="dialog" aria-label="Trợ lý Đặc san">
           <header>
             <div>
@@ -77,12 +78,14 @@ export default function ChatWidget() {
         </div>
       )}
       <div className="bubbles">
-        <button className="main" title="Trợ lý Đặc san" onClick={() => setOpen(!open)}>
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M21 12a8 8 0 0 1-8 8H7l-4 3v-6.5A8 8 0 0 1 11 4h2a8 8 0 0 1 8 8Z" />
-            <circle cx="9.5" cy="12" r="1" fill="#fff" stroke="none" /><circle cx="13" cy="12" r="1" fill="#fff" stroke="none" /><circle cx="16.5" cy="12" r="1" fill="#fff" stroke="none" />
-          </svg>
-        </button>
+        {assistant && (
+          <button className="main" title="Trợ lý Đặc san" onClick={() => setOpen(!open)}>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M21 12a8 8 0 0 1-8 8H7l-4 3v-6.5A8 8 0 0 1 11 4h2a8 8 0 0 1 8 8Z" />
+              <circle cx="9.5" cy="12" r="1" fill="#fff" stroke="none" /><circle cx="13" cy="12" r="1" fill="#fff" stroke="none" /><circle cx="16.5" cy="12" r="1" fill="#fff" stroke="none" />
+            </svg>
+          </button>
+        )}
         <button className="up" title="Về đầu trang" onClick={() => window.scrollTo({ top: 0 })}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0B4F9C" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
             <path d="M12 19V6" /><path d="M6 12l6-6 6 6" />

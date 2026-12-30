@@ -8,6 +8,15 @@ export default function Footer({ site, pages = [] }: { site: Record<string, stri
   const org = site.org_name || ORG;
   const publisher = site.publisher ?? 'VÕ CÔNG TRÍ';
   const editors = site.editors ?? 'MAI ĐỨC LỘC – LÊ MINH HÙNG';
+  // Chỉ hiện dòng có dữ liệu thật: chữ mẫu trong ngoặc vuông bị bỏ (khung xem trước ở quản trị dùng chung cách này).
+  const real = (v?: string) => (v || '').split('\n').filter((l) => l.trim() && !/\[[^\]]*\]/.test(l));
+  const one = (k: string) => real(site[k]).join(' ');
+  const [address, phone, email, no, authority, date] = ['address', 'phone', 'email', 'license_no', 'license_authority', 'license_date'].map(one);
+  let contact = [address, phone && `Điện thoại: ${phone}`, email && `Email: ${email}`].filter(Boolean) as string[];
+  if (!contact.length) contact = real(site.contact); // ô nhập tự do cũ
+  const license = no || authority || date
+    ? [`Giấy phép xuất bản${no ? ` số ${no}` : ''}${authority ? ` do ${authority} cấp` : ''}${date ? `${authority ? '' : ' cấp'} ngày ${date}` : ''}`]
+    : real(site.license);
   return (
     <footer className="v7-foot">
       <div className="v7f-w">
@@ -36,10 +45,10 @@ export default function Footer({ site, pages = [] }: { site: Record<string, stri
               )}
             </div>
           )}
-          {site.contact && (
+          {contact.length > 0 && (
             <div>
               <h4>LIÊN HỆ</h4>
-              {site.contact.split('\n').map((l, i) => <div key={i}>{l}</div>)}
+              {contact.map((l, i) => <div key={i}>{l}</div>)}
             </div>
           )}
           {pages.length > 0 && (
@@ -50,10 +59,10 @@ export default function Footer({ site, pages = [] }: { site: Record<string, stri
               </ul>
             </div>
           )}
-          {(site.license || site.issn) && (
+          {(license.length > 0 || site.issn) && (
             <div>
               <h4>GIẤY PHÉP</h4>
-              {site.license && <div>{site.license}</div>}
+              {license.map((l, i) => <div key={i}>{l}</div>)}
               {site.issn && <div>ISSN {site.issn}</div>}
             </div>
           )}
