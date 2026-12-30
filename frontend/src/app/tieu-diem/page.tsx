@@ -1,9 +1,12 @@
 import type { Metadata } from 'next';
+import { pageMeta } from '@/lib/seo';
 import { get } from '@/lib/api';
 import SpotList from '@/components/site/SpotList';
 import '@/components/site/listing.css';
 
-export const metadata: Metadata = { title: 'Tiêu điểm' };
+export const generateMetadata = (): Promise<Metadata> => pageMeta({
+  title: 'Tiêu điểm', path: '/tieu-diem', description: 'Các nội dung tiêu điểm do ban biên tập Đặc san Khoa học và Phát triển thành phố Đà Nẵng chọn.',
+});
 
 // Các mục Tiêu điểm chọn trong trang quản trị (số đặc san, hoạt động, trang nội dung, bài viết), theo thứ tự sắp xếp.
 // Hiện 10 số mới nhất, còn lại mở bằng "Xem thêm" (SpotList).

@@ -11,12 +11,23 @@ export function Cover({ issue, text }: { issue: any; text?: string }) {
   );
 }
 
-export function ArticleCard({ a }: { a: any }) {
+const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+
+/** Tô các từ khớp với từ khóa (nguyên từ; gõ không dấu thì khớp không dấu, giống cách máy chủ tìm). */
+function Mark({ text, q }: { text: string; q?: string }) {
+  if (!q) return <>{text}</>;
+  const plain = fold(q) === q.normalize('NFC').toLowerCase();
+  const norm = (s: string) => (plain ? fold(s) : s.normalize('NFC').toLowerCase());
+  const words = new Set(norm(q).match(/[\p{L}\p{N}]+/gu) || []);
+  return <>{text.normalize('NFC').split(/([\p{L}\p{N}]+)/u).map((w, i) => (i % 2 && words.has(norm(w)) ? <mark key={i}>{w}</mark> : w))}</>;
+}
+
+export function ArticleCard({ a, mark }: { a: any; mark?: string }) {
   return (
     <Link href={`/articles/${a.slug}`} className="card">
       <div className="tag">{a.field}</div>
-      <h3>{a.title}</h3>
-      <div className="meta">{[a.author, a.page_label].filter(Boolean).join(' · ')}</div>
+      <h3><Mark text={a.title} q={mark} /></h3>
+      <div className="meta">{a.author && <><Mark text={a.author} q={mark} /> · </>}{[a.issue?.label, a.page_label].filter(Boolean).join(' · ')}</div>
     </Link>
   );
 }

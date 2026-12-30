@@ -6,7 +6,7 @@ import { PASSWORD_HINT } from './password';
 
 export const GROUPS: { title: string; keys: string[] }[] = [
   { title: 'Tổng quan', keys: ['dashboard'] },
-  { title: 'Nội dung', keys: ['issues', 'posts', 'submissions', 'fields'] },
+  { title: 'Nội dung', keys: ['issues', 'posts', 'authors', 'submissions', 'fields'] },
   { title: 'Truyền thông', keys: ['spotlights', 'activities', 'activity-types', 'pages'] },
   { title: 'Báo cáo', keys: ['stats'] },
   { title: 'Hệ thống', keys: ['appearance', 'people', 'mail', 'backups', 'audit'] },
@@ -25,6 +25,7 @@ export const ICONS: Record<string, string> = {
   submissions: 'M3 7l9 6 9-6M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z',
   fields: 'M4 6h16M4 12h16M4 18h10',
   posts: 'M5 4h14v16H5zM8 8h8M8 12h8M8 16h5',
+  authors: 'M4 20c0-4 3.6-6 8-6s8 2 8 6M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0z',
   activities: 'M8 3v4M16 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z',
   'activity-types': 'M4 7h16M4 12h16M4 17h16M2 7h.01M2 12h.01M2 17h.01',
   people: 'M3 19c0-3 2.7-5 6-5s6 2 6 5M12 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM16 14c2.5 0 5 1.5 5 4',
@@ -40,7 +41,7 @@ export const ICONS: Record<string, string> = {
 export type Can = (...permissions: string[]) => boolean;
 // Quyền cần để thấy từng thẻ, có một trong số đó là đủ (máy chủ vẫn kiểm tra quyền ở mọi API)
 export const TAB_PERMS: Record<string, string[]> = {
-  issues: ['issues.manage', 'toc.edit'], spotlights: ['spotlights.manage'], posts: ['posts.manage'],
+  issues: ['issues.manage', 'toc.edit'], spotlights: ['spotlights.manage'], authors: ['authors.manage'], posts: ['posts.manage'],
   submissions: ['submissions.view'], fields: ['fields.manage'], activities: ['activities.manage'],
   'activity-types': ['activities.manage'], pages: ['pages.manage'], stats: ['stats.view'],
   people: ['users.manage', 'roles.manage'], users: ['users.manage'], roles: ['roles.manage'],
@@ -101,6 +102,15 @@ export const RESOURCES: ResourceDef[] = [
     { key: 'attachment_url', label: 'Tệp đính kèm (Word, PDF)', type: 'file', accept: '.pdf,.doc,.docx', full: true, hint: 'Người đọc tải tệp này về từ trang; tệp PDF còn được hiện luôn trên trang. Ví dụ: bản thể lệ gửi bài.' },
     { key: 'sort_order', label: 'Thứ tự', type: 'number', list: true, hint: 'Thứ tự trong cột “Thông tin” ở chân trang.' },
     { key: 'published', label: 'Hiển thị', type: 'bool', list: true, def: true }] },
+  { key: 'authors', title: 'Tác giả', versions: true, addLabel: 'Thêm tác giả', editLabel: 'Sửa hồ sơ tác giả', hideId: true, fields: [
+    { key: 'name', label: 'Họ tên', required: true, list: true, hint: 'Không ghi học hàm, học vị. Bài được gắn tự động theo tên này ở mục lục và Bài viết.' },
+    { key: 'degree', label: 'Học hàm, học vị', list: true, hint: 'Ví dụ: PGS.TS.' },
+    { key: 'workplace', label: 'Nơi công tác', list: true, full: true },
+    { key: 'aliases', label: 'Cách ghi tên khác', type: 'textarea', full: true, hint: 'Mỗi dòng một tên, ví dụ bút danh hoặc tên viết tắt đã in trong Đặc san. Không cần ghi lại tên có kèm học vị.' },
+    { key: 'photo_url', label: 'Ảnh', type: 'image', full: true, hint: 'Ảnh chân dung vuông, từ 400 × 400 px. Chưa có ảnh thì trang hiện chữ cái đầu của tên.' },
+    { key: 'link', label: 'Trang cá nhân', full: true, hint: 'Ví dụ ORCID, Google Scholar, trang của trường. Bắt đầu bằng https://' },
+    { key: 'bio', label: 'Giới thiệu', type: 'richtext', hint: 'Chỉ đăng thông tin tác giả đã cung cấp hoặc đồng ý công khai.' },
+    { key: 'published', label: 'Hiển thị trên website', listLabel: 'Hiển thị', type: 'bool', list: true, def: true }] },
   { key: 'fields', title: 'Chuyên mục', fields: [
     { key: 'name', label: 'Tên', required: true, list: true }, { key: 'sort_order', label: 'Thứ tự', type: 'number', list: true }] },
   { key: 'activities', title: 'Hoạt động', versions: true, fields: [

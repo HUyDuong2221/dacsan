@@ -5,7 +5,7 @@ import { get } from '@/lib/api';
 import { ArticleCard } from '@/components/reader/Parts';
 import './search.css';
 
-export const metadata: Metadata = { title: 'Tìm bài báo' };
+export const metadata: Metadata = { title: 'Tìm bài báo', robots: { index: false, follow: true } };
 
 type SP = { q?: string; issue?: string; field?: string; author?: string; year?: string };
 type Options = { issues: { slug: string; label: string }[]; fields: string[]; years: number[] };
@@ -86,8 +86,15 @@ export default async function SearchPage(props: { searchParams: Promise<SP> }) {
             </span>
             <span className="srch-chips">{chips.map((c) => <span key={c} className="srch-chip">{c}</span>)}</span>
           </div>
+          {res.authors?.length > 0 && (
+            <div className="srch-au">
+              {res.authors.map((p: any) => (
+                <Link key={p.slug} href={`/tac-gia/${p.slug}`}><b>{[p.degree, p.name].filter(Boolean).join(' ')}</b><span>Xem hồ sơ tác giả</span></Link>
+              ))}
+            </div>
+          )}
           {res.results.length ? (
-            <div className="cards">{res.results.map((a: any) => <ArticleCard key={a.slug} a={a} />)}</div>
+            <div className="cards">{res.results.map((a: any) => <ArticleCard key={a.slug} a={a} mark={q || author} />)}</div>
           ) : (
             <p className="muted">Không có bài nào khớp. Thử bỏ bớt bộ lọc hoặc dùng từ khóa ngắn hơn.</p>
           )}

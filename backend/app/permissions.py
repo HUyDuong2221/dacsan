@@ -35,6 +35,7 @@ PERMISSION_GROUPS = [
     ]},
     {"title": "Danh mục và truyền thông", "items": [
         {"key": "fields.manage", "label": "Quản lý chuyên mục", "hint": "Thêm, đổi tên, gộp, xóa."},
+        {"key": "authors.manage", "label": "Quản lý hồ sơ tác giả"},
         {"key": "spotlights.manage", "label": "Quản lý Tiêu điểm"},
         {"key": "activities.manage", "label": "Quản lý hoạt động và loại hoạt động"},
         {"key": "pages.manage", "label": "Quản lý trang nội dung"},
@@ -90,7 +91,7 @@ DEFAULT_ROLES = (
      "permissions": expand([
          "issues.publish", "issues.delete", "posts.publish", "posts.delete",
          "submissions.review", "submissions.decide", "fields.manage", "spotlights.manage", "activities.manage",
-         "pages.manage", "stats.view",
+         "pages.manage", "stats.view", "authors.manage",
      ])},
     {"code": DEFAULT_ROLE, "name": "Cộng tác viên",
      "description": "Nhập, sửa mục lục và toàn văn của số chưa công bố.", "permissions": ["toc.edit"]},

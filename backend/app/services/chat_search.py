@@ -11,6 +11,7 @@ import unicodedata
 _PHRASES = ("tác giả", "bài viết", "bài báo", "đặc san", "tìm kiếm", "câu hỏi", "liên quan đến", "liên quan tới", "mới nhất")
 _STOPWORDS = ("bài", "trong", "số", "tìm", "theo", "có", "nào", "về", "của", "và", "cho", "tôi", "là", "các", "những",
               "một", "xin", "muốn", "đọc", "không", "gì", "ai", "với", "được", "ở", "hay", "hoặc", "giúp", "mình", "bạn")
+COMMON = frozenset(_STOPWORDS) | {"để", "từ", "đến", "khi", "đã", "đang", "sẽ", "này", "đó", "như", "ra", "vào", "trên", "tại", "do", "bởi"}
 # hai cách đặt dấu ("hoà"/"hòa", "quý"/"quí" không gộp): quy về một cách
 _TONES = (("oà", "òa"), ("oá", "óa"), ("oả", "ỏa"), ("oã", "õa"), ("oạ", "ọa"), ("oè", "òe"), ("oé", "óe"), ("oẻ", "ỏe"),
           ("uỳ", "ùy"), ("uý", "úy"), ("uỷ", "ủy"), ("uỹ", "ũy"), ("uỵ", "ụy"))

@@ -4,7 +4,7 @@ import './footer.css';
 const ORG = 'Liên hiệp các Hội Khoa học và Kỹ thuật thành phố Đà Nẵng';
 
 // Footer dùng chung mọi trang (kiểu trang chủ v7). Nội dung lấy từ Cài đặt trang trong admin.
-export default function Footer({ site, pages = [] }: { site: Record<string, string>; pages?: { slug: string; title: string }[] }) {
+export default function Footer({ site, pages = [], hasAuthors = false }: { site: Record<string, string>; pages?: { slug: string; title: string }[]; hasAuthors?: boolean }) {
   const org = site.org_name || ORG;
   const publisher = site.publisher ?? 'VÕ CÔNG TRÍ';
   const editors = site.editors ?? 'MAI ĐỨC LỘC – LÊ MINH HÙNG';
@@ -51,11 +51,13 @@ export default function Footer({ site, pages = [] }: { site: Record<string, stri
               {contact.map((l, i) => <div key={i}>{l}</div>)}
             </div>
           )}
-          {pages.length > 0 && (
+          {(pages.length > 0 || hasAuthors) && (
             <div className="v7-foot-pages">
               <h4>THÔNG TIN</h4>
               <ul>
                 {pages.map((p) => <li key={p.slug}><Link href={`/trang/${p.slug}`}>{p.title}</Link></li>)}
+                {hasAuthors && <li><Link href="/tac-gia">Tác giả</Link></li>}
+                <li><a href="/rss.xml">Nguồn tin RSS</a></li>
               </ul>
             </div>
           )}

@@ -1,8 +1,11 @@
 import type { Metadata } from 'next';
+import { pageMeta } from '@/lib/seo';
 import { get } from '@/lib/api';
 import { ArticleCard } from '@/components/reader/Parts';
 
-export const metadata: Metadata = { title: 'Nghiên cứu – Trao đổi' };
+export const generateMetadata = (): Promise<Metadata> => pageMeta({
+  title: 'Nghiên cứu – Trao đổi', path: '/research', description: 'Các bài nghiên cứu, trao đổi học thuật và phản biện trên Đặc san Khoa học và Phát triển thành phố Đà Nẵng.',
+});
 
 export default async function Research() {
   const items = await get('/research');

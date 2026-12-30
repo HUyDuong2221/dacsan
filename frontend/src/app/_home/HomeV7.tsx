@@ -410,10 +410,10 @@ export default function HomeV7(p: HomeProps) {
 
   return (
     <div className="v7">
-      <main>
+      <div className="v7-main">
         {zone('top')}
         {layout.filter((b) => !b.hidden).map((b) => <Fragment key={b.key}>{blocks[b.key]}</Fragment>)}
-      </main>
+      </div>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { pageMeta } from '@/lib/seo';
 import Link from 'next/link';
 import { fmtDate, get } from '@/lib/api';
 import { Cover, SearchBox } from '@/components/reader/Parts';
@@ -7,7 +8,9 @@ import PastIssues from '@/components/reader/PastIssues';
 import IssueTabs from '@/components/reader/IssueTabs';
 import './issues.css';
 
-export const metadata: Metadata = { title: 'Các số đã phát hành' };
+export const generateMetadata = (): Promise<Metadata> => pageMeta({
+  title: 'Các số đã phát hành', path: '/issues', description: 'Danh sách các số Đặc san Khoa học và Phát triển thành phố Đà Nẵng đã phát hành, xem mục lục và đọc bản PDF.',
+});
 
 export default async function Issues() {
   const d = await get('/issues');

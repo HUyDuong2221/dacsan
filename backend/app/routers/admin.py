@@ -8,10 +8,10 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..models import (BANNER_POSITIONS, Activity, ActivityType, Banner, Field, Issue, Page, Post, Setting,
+from ..models import (BANNER_POSITIONS, Activity, ActivityType, Author, Banner, Field, Issue, Page, Post, Setting,
                       Spotlight, Subscriber, TocEntry, User)
 from ..security import make_preview_token, require
-from ..services import audit, mailer, newsletter
+from ..services import audit, authors, mailer, newsletter
 from ..services.sanitize import clean_html
 from .crud import crud, iso, parse_datetime
 from .media import pdf_page_count
@@ -198,6 +198,41 @@ def guard_spotlight(user: User, db: Session, data: dict, existing: Spotlight | N
         data["image_url"] = (data["image_url"] or "").strip() or None
 
 
+def guard_author(user: User, db: Session, data: dict, existing: Author | None) -> None:
+    """Hồ sơ tác giả: làm sạch nội dung, và một tên (hoặc cách ghi khác) chỉ thuộc về một hồ sơ."""
+    sanitize_fields("bio")(data, existing)
+    check_link(data, "link", "Trang cá nhân")
+    check_link(data, "photo_url", "Ảnh")
+    if existing is None or "name" in data:
+        data["name"] = " ".join(str(data.get("name") or "").split())
+        if not authors.key(data["name"]):
+            raise HTTPException(422, "Thiếu tên tác giả")
+    if "aliases" in data:
+        lines = [" ".join(x.split()) for x in str(data["aliases"] or "").splitlines()]
+        data["aliases"] = "\n".join(dict.fromkeys(x for x in lines if authors.key(x))) or None
+    probe = Author(name=data.get("name", existing.name if existing else ""), aliases=data.get("aliases", existing.aliases if existing else None))
+    mine = authors.own_keys(probe)
+    for other in db.scalars(select(Author)):
+        if existing is not None and other.id == existing.id:
+            continue
+        if mine & authors.own_keys(other):
+            raise HTTPException(409, f"Tên này đã thuộc hồ sơ “{other.name}”. Hai người trùng tên thì ghi tên khác nhau ở mục lục trước.")
+
+
+@router.get("/authors/suggestions", dependencies=[Depends(require("authors.manage"))])
+def author_suggestions(db: Session = Depends(get_db)):
+    """Tên đang ghi ở bài công khai mà chưa có hồ sơ, nhiều bài trước. Biên tập viên chọn tên nào là người thật."""
+    have, found = authors.index(db, published_only=False), {}
+    for x in [*authors.entries(db), *authors.posts(db)]:
+        for n in authors.split_names(x.author):
+            k = authors.key(n)
+            if k in have or k in authors.GENERIC:
+                continue
+            it = found.setdefault(k, {"name": authors.bare(n), "count": 0, "sample": x.title})
+            it["count"] += 1
+    return sorted(found.values(), key=lambda i: (-i["count"], i["name"]))
+
+
 def prepare_banner(data: dict, existing: Banner | None) -> None:
     """Vị trí phải nằm trong BANNER_POSITIONS; liên kết (nếu có) là đường dẫn trong site hoặc http(s)."""
     if existing is None:
@@ -236,6 +271,9 @@ router.include_router(crud(Page, "/pages", [Page.sort_order, Page.id], slug_from
                            versions=("title", "content", "attachment_url")))
 router.include_router(crud(Spotlight, "/spotlights", [Spotlight.sort_order, Spotlight.id], guard=guard_spotlight,
                            read=("spotlights.manage",), write=("spotlights.manage",)))
+router.include_router(crud(Author, "/authors", [Author.name, Author.id], slug_from="name", guard=guard_author,
+                           read=("authors.manage",), write=("authors.manage",),
+                           versions=("name", "aliases", "degree", "workplace", "photo_url", "bio", "link")))
 router.include_router(crud(Banner, "/banners", [Banner.position, Banner.sort_order, Banner.id], prepare=prepare_banner,
                            read=("appearance.manage",), write=("appearance.manage",)))
 

@@ -2,6 +2,8 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { track } from '@/lib/track';
+import { readPos, savePos } from '@/lib/readpos';
+import { ResumeBar } from './ReadingTools';
 import './pdf-reader.css';
 
 /**
@@ -163,12 +165,23 @@ export default function PdfReader({ src, title, meta, backHref, page = 0, toc = 
     if (el) v.scrollTop = el.offsetTop - PAD / 2;
     setCur(p);
   }, [doc]);
+  const posId = `pdf:${src}`;
+  const [resume, setResume] = useState(0); // trang đọc dở lần trước, chờ người đọc chọn
   const jumped = useRef(false);
   useEffect(() => {
     if (!doc || zoom === null || jumped.current) return;
     jumped.current = true;
     if (page > 1) requestAnimationFrame(() => go(page));
-  }, [doc, zoom, page, go]);
+    else if (!embed) { const old = readPos(posId); if (old > 1 && old <= doc.numPages) setResume(old); }
+  }, [doc, zoom, page, go, embed, posId]);
+
+  // nhớ trang đang đọc (chỉ ở chế độ toàn màn hình); trang cuối coi như đã đọc xong
+  useEffect(() => {
+    if (!doc || embed || cur <= 1) return;
+    setResume(0);
+    const t = window.setTimeout(() => savePos(posId, cur < doc.numPages ? cur : 0), 1200);
+    return () => window.clearTimeout(t);
+  }, [doc, cur, embed, posId]);
 
   // trang hiện tại theo vị trí cuộn
   useEffect(() => {
@@ -442,10 +455,12 @@ export default function PdfReader({ src, title, meta, backHref, page = 0, toc = 
     const on = (e: KeyboardEvent) => {
       if (embed && !root.current?.contains(document.activeElement)) return;
       const mod = e.ctrlKey || e.metaKey;
+      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement).tagName);
       if (mod && e.key.toLowerCase() === 'f') { e.preventDefault(); openFind(); }
       else if (mod && (e.key === '=' || e.key === '+')) { e.preventDefault(); zoomStep(1); }
       else if (mod && e.key === '-') { e.preventDefault(); zoomStep(-1); }
       else if (mod && e.key === '0') { e.preventDefault(); changeZoom(1); }
+      else if (!mod && !e.altKey && !typing && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); go(cur + (e.key === 'ArrowRight' ? 1 : -1)); }
     };
     window.addEventListener('keydown', on);
     return () => window.removeEventListener('keydown', on);
@@ -593,6 +608,7 @@ export default function PdfReader({ src, title, meta, backHref, page = 0, toc = 
         </div>
       </div>
 
+      {resume > 0 && <ResumeBar text={`Lần trước bạn đọc tới trang ${resume}.`} onGo={() => { go(resume); setResume(0); }} onClose={() => { savePos(posId, 0); setResume(0); }} />}
       {toast && <div className="pdr-toast" role="status">{toast}</div>}
     </div>
   );

@@ -1,8 +1,11 @@
 import type { Metadata } from 'next';
+import { pageMeta } from '@/lib/seo';
 import { get } from '@/lib/api';
 import SubmitForm from '@/components/site/SubmitForm';
 
-export const metadata: Metadata = { title: 'Gửi bài cho Đặc san' };
+export const generateMetadata = (): Promise<Metadata> => pageMeta({
+  title: 'Gửi bài cho Đặc san', path: '/gui-bai', description: 'Gửi bản thảo cho Đặc san Khoa học và Phát triển thành phố Đà Nẵng, không cần tài khoản.',
+});
 
 export default async function GuiBai() {
   let fields: string[] = [];

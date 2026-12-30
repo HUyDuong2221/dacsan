@@ -26,7 +26,7 @@ ENTITY_LABELS = {
     "submissions": "Bài gửi", "activities": "Hoạt động", "activity-types": "Loại hoạt động",
     "documents": "Tư liệu", "pages": "Trang nội dung", "settings": "Thông tin và giao diện", "subscribers": "Đăng ký email",
     "upload": "Tệp tải lên", "media": "Kho ảnh", "banners": "Banner", "outbox": "Hộp thư đi", "mail-config": "Cấu hình email",
-    "backups": "Sao lưu", "pdf-articles": "Bài từ PDF", "posts": "Bài viết", "spotlights": "Tiêu điểm", "submissions_public": "Bài gửi (tác giả)",
+    "backups": "Sao lưu", "pdf-articles": "Bài từ PDF", "posts": "Bài viết", "spotlights": "Tiêu điểm", "authors": "Tác giả", "submissions_public": "Bài gửi (tác giả)",
 }
 ACTION_LABELS = {
     "create": "Thêm", "update": "Sửa", "delete": "Xóa", "login": "Đăng nhập", "logout": "Đăng xuất", "logout_others": "Đăng xuất thiết bị khác", "login_failed": "Đăng nhập thất bại",

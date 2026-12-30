@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { fmtDate, getOrNull } from '@/lib/api';
+import { pageMeta } from '@/lib/seo';
+import { plainExcerpt } from '@/lib/body';
 import '@/components/site/listing.css';
 
 type Props = { params: Promise<{ id: string }> };
@@ -13,7 +15,8 @@ async function load(id: string) {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const a = await load(id);
-  return { title: a ? a.title : 'Không tìm thấy' };
+  if (!a) return { title: 'Không tìm thấy' };
+  return pageMeta({ title: a.title, description: plainExcerpt(a.content) || a.title, path: `/tin-hoat-dong/${a.id}`, type: 'article', published: a.date });
 }
 
 export default async function NewsDetail({ params }: Props) {

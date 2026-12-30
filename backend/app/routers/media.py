@@ -46,7 +46,7 @@ MEDIA_KINDS = ("logo", "banner")
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp"}
 # quyền soạn nội dung có tải tệp lên kho chung; kho logo/banner chỉ dành cho quyền Giao diện
 UPLOAD = ("issues.manage", "toc.edit", "posts.manage", "activities.manage", "pages.manage", "spotlights.manage",
-          "appearance.manage")
+          "authors.manage", "appearance.manage")
 ALLOWED = {".jpg", ".jpeg", ".png", ".webp", ".pdf", ".doc", ".docx", ".xls", ".xlsx"}
 
 

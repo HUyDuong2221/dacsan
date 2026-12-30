@@ -3,6 +3,10 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import Portal from '../ui/Portal';
 import PdfReader from './PdfReader';
+import AuthorLinks from './AuthorLinks';
+import { PrefsButton, ReadingProgress, shareLink, useActiveHeading, useReaderPrefs } from './ReadingTools';
+import { bibtex, ris } from '@/lib/cite';
+import { readingMinutes } from '@/lib/readtime';
 import { parseBody as parse } from '@/lib/body';
 import './article.css';
 
@@ -20,17 +24,32 @@ const Ico = ({ d }: { d: string }) => (
 );
 
 export default function ArticleReader({ a }: { a: any }) {
-  const [size, setSize] = useState(18);
+  const [prefs, setPrefs] = useReaderPrefs();
+  const [fmt, setFmt] = useState<'text' | 'bib' | 'ris'>('text');
+  const [url, setUrl] = useState(`/articles/${a.slug}`);
+  const text = useRef<HTMLDivElement>(null);
   const [drawer, setDrawer] = useState(false);
   const [search, setSearch] = useState(false);
   const [scope, setScope] = useState<'issue' | 'all'>('issue');
   const [note, setNote] = useState('');
   // "Nội dung bài": mở sẵn trên máy tính, gập trên điện thoại cho đỡ chiếm chỗ
   const contents = useRef<HTMLDetailsElement>(null);
+  useEffect(() => { setUrl(`${window.location.origin}/articles/${a.slug}`); }, [a.slug]);
   useEffect(() => {
     if (contents.current && window.matchMedia('(min-width: 961px)').matches) contents.current.open = true;
   }, []);
   const blocks = parse(a.body || '');
+  const mins = a.has_fulltext ? readingMinutes(`${a.lead || ''} ${a.body}`) : 0;
+  const headId = (k: number) => (a.lead ? (k === 0 ? 'h-lead' : `h-${k - 1}`) : `h-${k}`);
+  const active = useActiveHeading(a.has_fulltext ? a.toc.map((_: string, k: number) => headId(k)) : []);
+  const cite = fmt === 'bib' ? bibtex(a, url) : fmt === 'ris' ? ris(a, url) : a.citation;
+  function saveCite() {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([cite], { type: 'text/plain;charset=utf-8' }));
+    link.download = `${a.slug.slice(0, 60)}.${fmt}`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
   const pageNo = parseInt(String(a.page_label).replace(/\D/g, ''), 10);
   const pdfHref = `/issues/${a.issue.slug}/pdf${pageNo > 0 ? `?page=${pageNo}` : ''}`;
   // mục lục của số cho nút "Mục lục" trong trình đọc PDF (số trong page_label = trang của file PDF)
@@ -42,15 +61,17 @@ export default function ArticleReader({ a }: { a: any }) {
   async function copy(text: string, msg: string) {
     try {
       await navigator.clipboard.writeText(text);
-      setNote(msg);
+      say(msg);
     } catch {
-      setNote('Không sao chép được');
+      say('Không sao chép được');
     }
-    setTimeout(() => setNote(''), 2000);
   }
+  const say = (m: string) => { setNote(m); setTimeout(() => setNote(''), 2200); };
 
   return (
-    <div className="ar">
+    // nền tối, ngà chỉ dùng cho bài có toàn văn; bản in PDF giữ nền sáng
+    <div className="ar" data-theme={a.has_fulltext ? prefs.theme : undefined}>
+      {a.has_fulltext && <ReadingProgress id={`bai:${a.slug}`} target={text} />}
       {/* Thanh công cụ dính dưới menu: một hàng duy nhất */}
       <div className="ar-bar">
         <div className="ar-w ar-bar-in">
@@ -120,19 +141,14 @@ export default function ArticleReader({ a }: { a: any }) {
           {a.field && <div className="ar-field">{a.field}</div>}
           <h1>{a.title}</h1>
           <div className="ar-by">
-            {a.author && <b>{a.author}</b>}
-            <span>{a.issue.label} · {a.page_label}</span>
+            {a.authors.length > 0 && <b><AuthorLinks authors={a.authors} /></b>}
+            <span>{[a.issue.label, a.page_label, mins ? `${mins} phút đọc` : ''].filter(Boolean).join(' · ')}</span>
           </div>
           {/* Các nút chức năng gom về một hàng */}
           <div className="ar-tools">
-            {a.has_fulltext && (
-              <div className="ar-seg" role="group" aria-label="Cỡ chữ">
-                <button type="button" onClick={() => setSize((s) => Math.max(14, s - 1))} aria-label="Giảm cỡ chữ">A−</button>
-                <button type="button" onClick={() => setSize((s) => Math.min(26, s + 1))} aria-label="Tăng cỡ chữ">A+</button>
-              </div>
-            )}
+            {a.has_fulltext && <PrefsButton prefs={prefs} set={setPrefs} />}
             <button type="button" className="ar-btn" onClick={() => copy(a.citation, 'Đã sao chép trích dẫn')}><Ico d={I.quote} /><span>Trích dẫn</span></button>
-            <button type="button" className="ar-btn" onClick={() => copy(window.location.href, 'Đã sao chép liên kết')}><Ico d={I.share} /><span>Chia sẻ</span></button>
+            <button type="button" className="ar-btn" onClick={async () => { const m = await shareLink(a.title); if (m) say(m); }}><Ico d={I.share} /><span>Chia sẻ</span></button>
             {a.pdf_url && a.has_fulltext && <Link className="ar-btn" href={pdfHref}><Ico d={I.pdf} /><span>Bản in PDF</span></Link>}
             <span className="ar-note" role="status" aria-live="polite">{note}</span>
           </div>
@@ -146,7 +162,7 @@ export default function ArticleReader({ a }: { a: any }) {
               <summary>Nội dung bài</summary>
               <nav>
                 {a.toc.map((t: string, k: number) => (
-                  <a key={k} href={a.lead && k === 0 ? '#h-lead' : `#h-${a.lead ? k - 1 : k}`}>{t}</a>
+                  <a key={k} href={`#${headId(k)}`} className={active === headId(k) ? 'on' : ''} aria-current={active === headId(k) ? 'true' : undefined}>{t}</a>
                 ))}
               </nav>
             </details>
@@ -155,26 +171,26 @@ export default function ArticleReader({ a }: { a: any }) {
 
         <article className="ar-main">
           {a.has_fulltext ? (
-            <>
+            <div ref={text}>
               {a.lead && (
                 <div className="leadbox" id="h-lead">
                   <div className="kicker" style={{ marginBottom: 12 }}>Lời dẫn</div>
                   <p>{a.lead}</p>
                 </div>
               )}
-              <div className="body" style={{ fontSize: size }}>
+              <div className="body" style={{ fontSize: Math.round(18 * prefs.scale), fontFamily: prefs.font === 'sans' ? 'var(--sans)' : undefined }}>
                 {blocks.map((b, k) =>
                   b.t === 'h' ? <h2 key={k} id={b.id}>{b.text}</h2>
                   : b.t === 'img' ? (
                     <figure key={k}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={b.src} alt={b.alt} />
+                      <img src={b.src} alt={b.alt} loading="lazy" />
                       {b.alt && <figcaption>{b.alt}</figcaption>}
                     </figure>
                   ) : <p key={k}>{b.text}</p>,
                 )}
               </div>
-            </>
+            </div>
           ) : a.pdf_url ? (
             // Chưa có toàn văn: hiển thị luôn trang in trong tệp PDF của số, không cần bấm thêm.
             <div className="ar-pdf">
@@ -204,8 +220,16 @@ export default function ArticleReader({ a }: { a: any }) {
 
           <section className="ar-cite" aria-label="Trích dẫn nguồn">
             <h2>Trích dẫn nguồn</h2>
-            <p>{a.citation}</p>
-            <button type="button" className="ar-btn" onClick={() => copy(a.citation, 'Đã sao chép trích dẫn')}><Ico d={I.quote} /><span>Sao chép trích dẫn</span></button>
+            <div className="ar-seg" role="group" aria-label="Kiểu trích dẫn">
+              {([['text', 'Văn bản'], ['bib', 'BibTeX'], ['ris', 'RIS']] as const).map(([k, l]) => (
+                <button key={k} type="button" className={fmt === k ? 'on' : ''} aria-pressed={fmt === k} onClick={() => setFmt(k)}>{l}</button>
+              ))}
+            </div>
+            {fmt === 'text' ? <p>{cite}</p> : <pre>{cite}</pre>}
+            <div className="ar-cite-acts">
+              <button type="button" className="ar-btn" onClick={() => copy(cite, 'Đã sao chép trích dẫn')}><Ico d={I.quote} /><span>Sao chép</span></button>
+              {fmt !== 'text' && <button type="button" className="ar-btn" onClick={saveCite}><span>Tải tệp .{fmt}</span></button>}
+            </div>
           </section>
 
           <nav className="ar-pn" aria-label="Bài trước, bài sau">
@@ -215,10 +239,10 @@ export default function ArticleReader({ a }: { a: any }) {
 
           {a.related.length > 0 && (
             <section className="ar-related">
-              <h2>Cùng số này</h2>
+              <h2>{a.related_by === 'topic' ? 'Bài liên quan' : 'Cùng số này'}</h2>
               <div>
                 {a.related.map((r: any) => (
-                  <Link key={r.slug} href={`/articles/${r.slug}`}>{r.title}</Link>
+                  <Link key={r.slug} href={`/articles/${r.slug}`}>{r.title}{a.related_by === 'topic' && <small>{[r.author, r.issue.label].filter(Boolean).join(' · ')}</small>}</Link>
                 ))}
               </div>
             </section>

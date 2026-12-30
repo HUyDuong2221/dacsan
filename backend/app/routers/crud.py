@@ -198,7 +198,7 @@ def crud(model, prefix: str, order, *, read, write, remove=None, slug_from: str 
         @r.get("/{obj_id}/versions", dependencies=[Depends(require(*write))])
         def list_versions(obj_id: int, db: Session = Depends(get_db)):
             """Các bản cũ, mới nhất trước (không kèm nội dung)."""
-            return [{"id": v.id, "title": v.data.get("title") or "", "replaced_by": v.user_name, "replaced_at": iso(v.created_at)}
+            return [{"id": v.id, "title": v.data.get("title") or v.data.get("name") or "", "replaced_by": v.user_name, "replaced_at": iso(v.created_at)}
                     for v in db.scalars(_versions(entity, obj_id))]
 
         @r.get("/{obj_id}/versions/{vid}", dependencies=[Depends(require(*write))])

@@ -1,4 +1,6 @@
+import math
 import re
+from collections import Counter
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -8,9 +10,9 @@ from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..db import get_db
-from ..models import BANNER_POSITIONS, Activity, Banner, Field, Issue, Page, Post, Setting, Spotlight, TocEntry
+from ..models import BANNER_POSITIONS, Activity, Author, Banner, Field, Issue, Page, Post, Setting, Spotlight, TocEntry
 from ..security import chat_limiter, client_ip, preview_issue_id, search_limiter
-from ..services import chat_search, mailer
+from ..services import authors as people, chat_search, mailer
 from ..services.util import headings, html_add_heading_ids, html_excerpt, html_first_image
 
 router = APIRouter()
@@ -168,7 +170,8 @@ def site(db: Session = Depends(get_db)):
 def features(db: Session = Depends(get_db)):
     """Phần nào đang bật trên website: trợ lý (cấu hình máy chủ) và mục Nghiên cứu – Trao đổi (khi đã có bài)."""
     has_research = db.scalar(published_articles().where(TocEntry.is_research.is_(True)).limit(1)) is not None
-    return {"assistant": settings.assistant_enabled, "research": has_research}
+    has_authors = db.scalar(select(Author.id).where(Author.published.is_(True)).limit(1)) is not None
+    return {"assistant": settings.assistant_enabled, "research": has_research, "authors": has_authors}
 
 
 @router.get("/home")
@@ -278,6 +281,36 @@ def share_description(a: TocEntry) -> str:
     return f"{head}. {place}."
 
 
+def _topics(title: str) -> set[str]:
+    """Các cặp tiếng liền nhau trong tên bài ("chuyển đổi", "đổi số"), bỏ cặp có từ chung chung. Tiếng Việt mỗi tiếng một
+    chữ nên so từng tiếng riêng lẻ sẽ ra kết quả nhiễu."""
+    w = re.findall(r"\w+", chat_search.normalize(title))
+    return {f"{x} {y}" for x, y in zip(w, w[1:]) if not ({x, y} & chat_search.COMMON) and not (x + y).isdigit()}
+
+
+RELATED_MIN = 5.0  # và phải trùng từ hai cặp tiếng trở lên: trùng một cặp ("năm 2025") thường là ngẫu nhiên
+
+
+def related_entries(db: Session, a: TocEntry, limit: int = 4) -> list[TocEntry]:
+    """Bài cùng tác giả hoặc cùng chủ đề (tên bài trùng cặp tiếng ít gặp) ở mọi số đã công bố."""
+    rows = people.entries(db)
+    topics = {r.id: _topics(r.title) for r in rows}
+    df = Counter(t for ts in topics.values() for t in ts)
+    mine, names = _topics(a.title), {people.key(n) for n in people.split_names(a.author)} - people.GENERIC
+    scored = []
+    for r in rows:
+        if r.id == a.id or r.title == a.title:
+            continue
+        shared = mine & topics[r.id]
+        s = sum(math.log((len(rows) + 1) / df[t]) for t in shared) if len(shared) > 1 else 0.0
+        if names & {people.key(n) for n in people.split_names(r.author)}:
+            s += RELATED_MIN
+        if s >= RELATED_MIN:
+            scored.append((s, r.issue.number, -r.sort_order, r))
+    scored.sort(key=lambda x: x[:3], reverse=True)
+    return [x[3] for x in scored[:limit]]
+
+
 @router.get("/articles/{slug}")
 def article_detail(slug: str, preview: str | None = None, db: Session = Depends(get_db)):
     pid = preview_issue_id(preview)
@@ -300,8 +333,14 @@ def article_detail(slug: str, preview: str | None = None, db: Session = Depends(
             g = {"field": name, "items": []}
             groups.append(g)
         g["items"].append({"slug": s.slug, "title": s.title, "page_label": s.page_label})
+    related = related_entries(db, a)
     return {
         **article_card(a),
+        "authors": people.linked(db, a.author),
+        "issue_number": a.issue.number,
+        "is_research": a.is_research,
+        "year": a.issue.year,
+        "updated_at": a.updated_at.isoformat() if a.updated_at else None,
         "lead": a.lead,
         "body": a.body or "",
         "toc": toc,
@@ -315,7 +354,9 @@ def article_detail(slug: str, preview: str | None = None, db: Session = Depends(
         "next": {"slug": next_.slug, "title": next_.title},
         "issue_toc": groups,
         "preview": not a.issue.published,
-        "related": [article_card(s) for s in siblings if s.id != a.id][2:5],
+        # không có bài cùng chủ đề thì gợi ý vài bài trong số
+        "related_by": "topic" if related else "issue",
+        "related": [article_card(s) for s in (related or [s for s in siblings if s.id != a.id and not s.is_front][2:5])],
     }
 
 
@@ -338,8 +379,44 @@ def post_detail(slug: str, db: Session = Depends(get_db)):
     if not p:
         raise HTTPException(404, "Không tìm thấy bài viết")
     body, toc = html_add_heading_ids(p.body)
-    return {**post_card(p), "body": body, "toc": toc, "cover_url": p.cover_url,
+    return {**post_card(p), "body": body, "toc": toc, "cover_url": p.cover_url, "authors": people.linked(db, p.author),
             "updated_at": p.updated_at.isoformat() if p.updated_at else None}
+
+
+# ---------- tác giả ----------
+def author_card(a: Author) -> dict:
+    return {"slug": a.slug, "name": a.name, "degree": a.degree, "workplace": a.workplace, "photo_url": a.photo_url}
+
+
+class _ProfileRow:
+    """Cho chat_search.by_author tìm trong hồ sơ như tìm trong bài."""
+    def __init__(self, p: Author):
+        self.profile, self.author = p, " , ".join([p.name, *(p.aliases or "").splitlines()])
+
+
+@router.get("/authors")
+def authors_list(db: Session = Depends(get_db)):
+    """Tác giả có hồ sơ đang hiển thị, xếp theo tên gọi, kèm số bài."""
+    idx, n = people.index(db), Counter()
+    for x in [*people.entries(db), *people.posts(db)]:
+        n.update({idx[k].id for k in map(people.key, people.split_names(x.author)) if k in idx})
+    rows = sorted(db.scalars(select(Author).where(Author.published.is_(True))), key=people.given_name_order)
+    return [{**author_card(a), "count": n[a.id]} for a in rows]
+
+
+@router.get("/authors/{slug}")
+def author_detail(slug: str, db: Session = Depends(get_db)):
+    a = db.scalars(select(Author).where(Author.slug == slug, Author.published.is_(True))).first()
+    if not a:
+        raise HTTPException(404, "Không tìm thấy tác giả")
+    keys = people.own_keys(a)
+
+    def wrote(x) -> bool:
+        return any(people.key(n) in keys for n in people.split_names(x.author))
+    return {**author_card(a), "bio": a.bio or "", "bio_text": html_excerpt(a.bio), "link": a.link,
+            "updated_at": a.updated_at.isoformat() if a.updated_at else None,
+            "articles": [{**article_card(x), "year": x.issue.year} for x in people.entries(db) if wrote(x)],
+            "posts": [post_card(x) for x in people.posts(db) if wrote(x)]}
 
 
 SEARCH_LIMIT = 100
@@ -386,7 +463,11 @@ def search(
     if q:
         found = chat_search.search(found, q)  # xếp theo mức phù hợp
     rows = found[:SEARCH_LIMIT]
-    return {"q": q, "count": len(rows), "total": len(found), "results": [article_card(a) for a in rows]}
+    profiles = []
+    if q or author:  # từ khóa là tên người có hồ sơ: đưa hồ sơ lên đầu
+        fake = [_ProfileRow(p) for p in db.scalars(select(Author).where(Author.published.is_(True)))]
+        profiles = [author_card(r.profile) for r in chat_search.by_author(fake, author or q)[:3]]
+    return {"q": q, "count": len(rows), "total": len(found), "authors": profiles, "results": [article_card(a) for a in rows]}
 
 
 @router.get("/search/options")
@@ -530,7 +611,26 @@ def sitemap(db: Session = Depends(get_db)):
         add(f"/tin-hoat-dong/{x.id}", x.updated_at)
     for pg in db.scalars(select(Page).where(Page.published.is_(True))):
         add(f"/trang/{pg.slug}", pg.updated_at)
+    profiles = db.scalars(select(Author).where(Author.published.is_(True))).all()
+    if profiles:
+        add("/tac-gia", None)
+    for au in profiles:
+        add(f"/tac-gia/{au.slug}", au.updated_at)
     return {"site_url": mailer.site_url(), "urls": out}
+
+
+@router.get("/feed")
+def feed(db: Session = Depends(get_db)):
+    """Dữ liệu cho /rss.xml: 30 nội dung mới nhất gồm số đặc san, bài viết, tin hoạt động có trang riêng."""
+    items = [{"title": i.label + (f": {i.title or i.theme}" if i.title or i.theme else ""), "path": f"/issues/{i.slug}",
+              "date": i.published_at, "summary": i.summary or ""}
+             for i in db.scalars(select(Issue).where(Issue.published.is_(True)))]
+    items += [{"title": p.title, "path": f"/bai-viet/{p.slug}", "date": p.published_at, "summary": html_excerpt(p.body)}
+              for p in people.posts(db)]
+    items += [{"title": x.title, "path": f"/tin-hoat-dong/{x.id}", "date": x.event_date, "summary": html_excerpt(x.content)}
+              for x in db.scalars(select(Activity).where(Activity.published.is_(True))) if x.content]
+    items = sorted((x for x in items if x["date"]), key=lambda x: x["date"], reverse=True)[:30]
+    return {"site_url": mailer.site_url(), "items": [{**x, "date": x["date"].isoformat()} for x in items]}
 
 
 # ---------- trang nội dung tĩnh ----------

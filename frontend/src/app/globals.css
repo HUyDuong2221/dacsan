@@ -2,7 +2,7 @@
   --blue: #0B4F9C; --blue-d: #0B3C7A; --blue-dd: #0A4388; --red: #c8372d;
   --ink: #16232b; --ink2: #3e4c55; --mute: #5a6b76; --faint: #7b8c97;
   --line: #e1e7ec; --line2: #d2dce3; --bg: #fcfcfa; --tint: #eef3fd;
-  --serif: 'Source Serif 4', Georgia, serif; --sans: 'IBM Plex Sans', system-ui, sans-serif; --mono: 'IBM Plex Mono', monospace;
+  --serif: 'Source Serif 4', Georgia, serif; --sans: 'Be Vietnam Pro', system-ui, sans-serif; --mono: var(--sans); /* nhãn nhỏ: cùng họ chữ với nội dung */
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
@@ -22,7 +22,7 @@ h1, h2, h3 { margin: 0; text-wrap: pretty; }
 .mono { font-family: var(--mono); }
 .wrap { max-width: 1240px; margin: 0 auto; padding: 0 28px; }
 .page { padding-top: 44px; padding-bottom: 72px; }
-.kicker { font-family: var(--mono); font-size: 12px; letter-spacing: .08em; color: var(--red); text-transform: uppercase; }
+.kicker { font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: .08em; color: var(--red); text-transform: uppercase; }
 .muted { color: var(--mute); font-size: 13.5px; }
 .shell { position: relative; min-height: 100vh; display: flex; flex-direction: column; }
 .shell > main { position: relative; z-index: 1; flex: 1; }
@@ -240,3 +240,14 @@ a:hover { color: var(--blue-d); text-decoration: underline; text-underline-offse
 /* Dải "Bản xem trước" của số chưa công bố (components/PreviewBar.tsx) */
 .preview-bar{position:sticky;top:45px;z-index:40;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:center;padding:10px 16px;background:#FFF4D6;border-bottom:1px solid #EBC768;color:#5A3D00;font-size:14.5px;text-align:center}
 .preview-bar a{color:#03368D;font-weight:600}
+
+/* Tiếp cận: liên kết nhảy tới nội dung (hiện khi bấm Tab), chữ chỉ dành cho trình đọc màn hình */
+.skip{position:fixed;left:12px;top:-60px;z-index:100;padding:12px 18px;border-radius:0 0 8px 8px;background:#111A2E;color:#fff;font-weight:600}
+.skip:focus{top:0;color:#fff}
+#noi-dung:focus{outline:none}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* Trang 404 và trang lỗi */
+.oops{max-width:680px;min-height:46vh}
+.oops h1{font-size:clamp(28px,4vw,40px);margin-bottom:12px}
+.oops p{margin:0 0 22px;font-size:16.5px;line-height:1.65;color:var(--ink2)}
+.oops form{margin-bottom:22px}

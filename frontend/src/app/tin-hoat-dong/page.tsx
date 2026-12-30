@@ -1,9 +1,12 @@
 import type { Metadata } from 'next';
+import { pageMeta } from '@/lib/seo';
 import { get } from '@/lib/api';
 import NewsList from '@/components/site/NewsList';
 import '@/components/site/listing.css';
 
-export const metadata: Metadata = { title: 'Tin hoạt động' };
+export const generateMetadata = (): Promise<Metadata> => pageMeta({
+  title: 'Tin hoạt động', path: '/tin-hoat-dong', description: 'Tin hoạt động của Liên hiệp các Hội Khoa học và Kỹ thuật thành phố Đà Nẵng và các hội thành viên.',
+});
 
 // Danh sách "Hoạt động" trong trang quản trị (chỉ mục đang bật Hiển thị), mới nhất trước.
 // Hiện 10 tin mới nhất, còn lại mở bằng "Xem thêm" (NewsList).

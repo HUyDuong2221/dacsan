@@ -181,3 +181,28 @@ bằng Alembic (mất lịch sử phiên bản và danh sách bản thảo cũ).
 - Liên kết phản biện được che trong Hộp thư đi sau khi gửi. Thư *chưa gửi được* vẫn giữ liên kết để còn gửi lại.
 
 **Chưa làm:** thư viện ảnh/tệp dùng chung và dọn tệp thừa, khóa ngoại số ↔ chuyên mục, phân trang phía máy chủ, CI.
+
+## Giao diện, trải nghiệm đọc, hồ sơ tác giả, SEO — nhánh `feat/doc-tac-gia-seo` (30/12/2026)
+
+**Giao diện:** trang trong dùng đầu trang gọn (logo nằm trong thanh menu), còn hai kiểu chữ, trang lỗi và trang 404 có ô tìm
+kiếm, liên kết "bỏ qua menu" cho bàn phím, tô từ khớp ở kết quả tìm kiếm.
+
+**Đọc bài:** cỡ chữ, kiểu chữ, nền sáng/ngà/tối; vạch tiến độ; đọc tiếp chỗ đang dở (cả trình đọc PDF); mục đang đọc trong
+"Nội dung bài"; trích dẫn BibTeX và RIS; bài liên quan theo chủ đề; bản in gọn.
+
+**Tác giả:** trang `/tac-gia`, hồ sơ từng người, quản trị › Tác giả có gợi ý tên. Bài gắn theo họ tên.
+
+**SEO:** mô tả và thẻ chia sẻ cho mọi trang, dữ liệu có cấu trúc, `/rss.xml`, sitemap có trang tác giả. Canonical và sitemap chỉ
+bật khi `SEO_INDEXING=true` và `SITE_URL` đúng tên miền chính thức.
+
+**CSDL:** Alembic `0020` (bảng `authors`; thêm quyền `authors.manage` cho vai trò Biên tập viên). Vai trò tự tạo phải đánh dấu quyền
+này bằng tay. Sao lưu trước khi triển khai.
+
+**Quay lại bản cũ:** hạ về `0019_publishing_workflow` bằng Alembic (mất các hồ sơ tác giả) trước khi chạy mã cũ, hoặc khôi phục bản
+sao lưu.
+
+- Kiểm tra: toàn bộ kiểm thử backend, kiểm tra kiểu, build và ảnh Docker đạt; mở các trang công khai bằng Edge ở ba bề rộng
+  (1366, 1024, 390) trên stack riêng: không tràn ngang, không lỗi console, tương phản chữ đạt 4,5 ở trang đọc.
+  - [ ] Chưa thử điện thoại thật, chưa kiểm tra bằng công cụ của Google (cần tên miền công khai).
+
+**Chưa làm:** nhập toàn văn cho số cũ, tìm trong nội dung PDF, phân trang phía máy chủ.

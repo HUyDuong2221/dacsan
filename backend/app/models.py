@@ -335,6 +335,23 @@ class Post(Stamped, Base):
     publish_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class Author(Stamped, Base):
+    """Hồ sơ tác giả ở /tac-gia/<slug>, do ban biên tập tạo. Không có khóa ngoại tới bài: khớp theo tên (services/authors.py)."""
+
+    __tablename__ = "authors"
+    __table_args__ = {"info": ALEMBIC_INFO}
+    id: Mapped[int] = mapped_column(primary_key=True)
+    slug: Mapped[str] = mapped_column(String(200), unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    aliases: Mapped[str | None] = mapped_column(Text, nullable=True)  # các cách ghi khác trong mục lục, mỗi dòng một tên
+    degree: Mapped[str] = mapped_column(String(100), default="")  # học hàm, học vị
+    workplace: Mapped[str] = mapped_column(String(300), default="")
+    photo_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    bio: Mapped[str | None] = mapped_column(Text, nullable=True)  # HTML từ CKEditor
+    link: Mapped[str | None] = mapped_column(String(500), nullable=True)  # trang cá nhân, ORCID, Google Scholar
+    published: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
 class ContentVersion(Base):
     """Bản cũ của nội dung, lưu mỗi lần sửa (crud(versions=...)). data: giá trị các trường được theo dõi TRƯỚC khi sửa;
     user_name: người đã lưu bản mới đè lên. Không có khóa ngoại vì entity là nhiều bảng khác nhau."""

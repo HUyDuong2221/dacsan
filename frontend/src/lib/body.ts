@@ -20,3 +20,10 @@ export function parseBody(body: string): Block[] {
   }
   return out;
 }
+
+/** Chữ thuần ở đầu một đoạn HTML, cắt ở ranh giới từ, dùng làm mô tả trang. */
+export function plainExcerpt(html: string | null | undefined, limit = 180): string {
+  const ENT: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', nbsp: ' ', '#39': "'" };
+  const t = (html || '').replace(/<[^>]+>/g, ' ').replace(/&(amp|lt|gt|quot|nbsp|#39);/g, (_, e) => ENT[e]).replace(/\s+/g, ' ').trim();
+  return t.length <= limit ? t : `${t.slice(0, limit).replace(/\s+\S*$/, '')}…`;
+}

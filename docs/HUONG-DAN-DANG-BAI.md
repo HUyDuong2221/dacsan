@@ -5,7 +5,7 @@ Dành cho biên tập viên. Mọi thao tác thực hiện tại trang quản tr
 ## 1. Đăng nhập
 
 1. Mở `/admin`, nhập email và mật khẩu do quản trị viên cấp.
-2. Đăng nhập xong, menu bên trái có các nhóm: **Nội dung** (Số đặc san, Bài viết, Bài gửi, Chuyên mục, Trang nội dung), **Truyền thông** (Hoạt động, Loại hoạt động), **Báo cáo** (Thống kê) và **Hệ thống** (Giao diện; Người dùng › Danh sách người dùng, Quản lý vai trò; Email › Đăng ký email, Hộp thư đi; Sao lưu và bảo mật tệp; Nhật ký hoạt động). Mỗi người chỉ thấy các mục đúng với vai trò của mình (xem mục 8).
+2. Đăng nhập xong, menu bên trái có các nhóm: **Nội dung** (Số đặc san, Bài viết, Tác giả, Bài gửi, Chuyên mục, Trang nội dung), **Truyền thông** (Hoạt động, Loại hoạt động), **Báo cáo** (Thống kê) và **Hệ thống** (Giao diện; Người dùng › Danh sách người dùng, Quản lý vai trò; Email › Đăng ký email, Hộp thư đi; Sao lưu và bảo mật tệp; Nhật ký hoạt động). Mỗi người chỉ thấy các mục đúng với vai trò của mình (xem mục 8).
 3. Hết phiên (khoảng 12 giờ) hoặc đăng nhập sai nhiều lần sẽ bị yêu cầu thử lại sau. Dùng nút **Đăng xuất** khi xong việc.
 4. **Quên mật khẩu?** ở màn hình đăng nhập: nhập email, hệ thống gửi liên kết đặt mật khẩu mới (hiệu lực 60 phút, dùng một lần).
 5. **Đăng ký tài khoản** ở màn hình đăng nhập: cộng tác viên tự đăng ký (họ tên, email, mật khẩu, đơn vị). Tài khoản ở trạng thái *Chờ duyệt* cho tới khi quản trị viên duyệt (xem mục 8); khi được duyệt, người đăng ký nhận email báo.
@@ -105,6 +105,11 @@ Tệp được phép tải lên: jpg, jpeg, png, webp, pdf, doc, docx, xls, xlsx
 
 ## 4. Các nội dung khác
 
+- **Tác giả** (quyền *Quản lý hồ sơ tác giả*): mỗi hồ sơ là một trang công khai ở `/tac-gia` gồm học vị, nơi công tác, ảnh, giới thiệu và danh sách bài.
+  - Tạo nhanh: khung *Tên trong bài chưa có hồ sơ* liệt kê các tên đang ghi ở bài đã công bố; bấm một tên để mở form điền sẵn.
+  - Bài tự gắn vào hồ sơ theo **họ tên**, không cần chọn tay. Học vị (TS., ThS.…) không ảnh hưởng. Tác giả từng ghi tên khác (bút danh, viết tắt) thì thêm vào ô *Cách ghi tên khác*.
+  - Đánh dấu **Hiển thị trên website** thì trang mới hiện. Chỉ đăng thông tin và ảnh mà tác giả đã đồng ý công khai.
+  - Hai người trùng cả họ tên sẽ chung một danh sách bài: hệ thống chưa phân biệt được.
 - **Hoạt động** (trang chủ, khối "Tin hoạt động", và trang Tin hoạt động): tiêu đề, loại, ngày, nội dung (có *Nhập từ Word*), tệp đính kèm, liên kết tới bài gốc. Bỏ đánh dấu *Hiển thị* để ẩn.
 - **Giao diện › Thông tin website** (quyền *Giao diện*): sửa chữ ở đầu trang và chân trang: tên cơ quan chủ quản, mã ISSN, người chịu trách nhiệm xuất bản, biên tập (mỗi người một dòng), địa chỉ liên hệ, giấy phép, ghi chú bản quyền và lời giới thiệu ở trang chủ. Sửa trong ô, xem trước chân trang ở cuối trang rồi bấm **Lưu thay đổi** (hoặc **Hoàn tác** nếu gõ nhầm). Ô để trống thì phần đó không hiện.
 - **Email › Đăng ký email**: danh sách người đăng ký nhận tin. Người đăng ký phải bấm liên kết trong email xác nhận (cột *Đã xác nhận*); chỉ người đã xác nhận mới nhận thư báo số mới. Mỗi thư có liên kết để người nhận tự hủy đăng ký.
@@ -165,7 +170,7 @@ Mỗi người dùng giữ **một vai trò**; vai trò quyết định người
 | Vai trò | Được làm gì (thiết lập ban đầu) |
 |---|---|
 | **Quản trị viên** | Toàn quyền: gồm quản lý người dùng, cấu hình site, danh sách đăng ký email, xóa bài gửi |
-| **Biên tập viên** | Số đặc san (tạo, sửa, **công bố**, xóa), mục lục, chuyên mục, hoạt động, bài viết, tạo mục lục từ PDF, **xử lý bài gửi** |
+| **Biên tập viên** | Số đặc san (tạo, sửa, **công bố**, xóa), mục lục, chuyên mục, hoạt động, bài viết, hồ sơ tác giả, tạo mục lục từ PDF, **xử lý bài gửi** |
 | **Cộng tác viên** | Chỉ **nhập/sửa mục lục và toàn văn của số chưa công bố**. Không công bố số, không tạo/xóa số, không xóa dòng mục lục, không xem bài gửi |
 
 ### Quản lý vai trò
