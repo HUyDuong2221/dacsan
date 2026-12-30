@@ -8,6 +8,7 @@ export default function SubmitForm({ fields }: { fields: string[] }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [code, setCode] = useState('');
+  const [emailed, setEmailed] = useState(false);
   const [email, setEmail] = useState('');
   const [abstractLen, setAbstractLen] = useState(0);
 
@@ -29,6 +30,7 @@ export default function SubmitForm({ fields }: { fields: string[] }) {
       } else {
         setEmail(String(fd.get('email')));
         setCode(d.code);
+        setEmailed(!!d.emailed);
         form.reset();
       }
     } catch {
@@ -42,7 +44,7 @@ export default function SubmitForm({ fields }: { fields: string[] }) {
       <div className="box tint" style={{ maxWidth: 640 }}>
         <div className="kicker" style={{ marginBottom: 10 }}>Đã nhận bản thảo</div>
         <h3>Cảm ơn bạn đã gửi bài cho Đặc san</h3>
-        <p>Hãy lưu lại <b>mã tra cứu</b> dưới đây. Bạn dùng mã này cùng email <b>{email}</b> để xem tình trạng xử lý bài.</p>
+        <p>Hãy lưu lại <b>mã tra cứu</b> dưới đây. Bạn dùng mã này cùng email <b>{email}</b> để xem tình trạng xử lý bài.{emailed && ' Mã này cũng được gửi tới email của bạn.'}</p>
         <div className="mono" style={{ fontSize: 28, letterSpacing: '.18em', background: '#fff', border: '1px dashed var(--blue)', padding: '14px 18px', display: 'inline-block', marginBottom: 18 }}>{code}</div>
         <div className="row">
           <Link href="/gui-bai/theo-doi" className="btn">Tra cứu tình trạng bài</Link>

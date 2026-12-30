@@ -80,7 +80,7 @@ export default function PdfReader({ src, title, meta, backHref, page = 0, toc = 
       try {
         const pdfjs: any = await import('pdfjs-dist/legacy/build/pdf');
         pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/legacy/build/pdf.worker.min.js', import.meta.url).toString();
-        loaded = await pdfjs.getDocument({ url: src }).promise;
+        loaded = await pdfjs.getDocument({ url: src, isEvalSupported: false }).promise;
         if (dead) return loaded.destroy();
         const list: Size[] = await Promise.all(
           Array.from({ length: loaded.numPages }, (_, i) => loaded.getPage(i + 1).then((pg: any) => {

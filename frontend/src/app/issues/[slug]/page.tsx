@@ -11,7 +11,14 @@ type Props = { params: { slug: string }; searchParams: { field?: string } };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const d = await getOrNull(`/issues/${params.slug}${previewQS()}`);
   if (!d) return { title: 'Không tìm thấy' };
-  return { title: `Mục lục ${d.issue.label}`, ...(d.preview ? { robots: { index: false, follow: false } } : {}) };
+  const title = `Mục lục ${d.issue.label}`;
+  if (d.preview) return { title, robots: { index: false, follow: false } };
+  const description = d.issue.summary || undefined;
+  return {
+    title, description,
+    alternates: { canonical: `/issues/${d.issue.slug}` },
+    openGraph: { type: 'website', title, description, url: `/issues/${d.issue.slug}`, images: [d.issue.cover_url || '/logo.png'] },
+  };
 }
 
 export default async function IssuePage({ params, searchParams }: Props) {

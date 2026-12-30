@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { headers } from 'next/headers';
 import { get } from '@/lib/api';
 import { ArticleCard } from '@/components/reader/Parts';
 import './search.css';
@@ -23,7 +24,10 @@ export default async function SearchPage({ searchParams }: { searchParams: SP })
   let err = '';
   if (any && !tooShort) {
     const qs = new URLSearchParams(Object.entries({ q, author, issue, field, year }).filter(([, v]) => v) as [string, string][]);
-    try { res = await get(`/search?${qs}`); } catch { err = 'Không tìm được, vui lòng thử lại.'; }
+    // gửi kèm IP người dùng để giới hạn tần suất tính riêng từng người, không chung cho máy chủ Next
+    const xff = headers().get('x-forwarded-for');
+    try { res = await get(`/search?${qs}`, xff ? { 'x-forwarded-for': xff } : undefined); }
+    catch { err = 'Không tìm được, vui lòng thử lại sau ít phút.'; }
   }
   const issueLabel = opts.issues.find((i) => i.slug === issue)?.label || issue;
   const chips = [

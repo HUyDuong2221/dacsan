@@ -3,8 +3,8 @@ function base() {
   return typeof window === 'undefined' ? process.env.API_INTERNAL_URL || 'http://localhost:8000' : '';
 }
 
-export async function get<T = any>(path: string): Promise<T> {
-  const r = await fetch(`${base()}/api/v1/public${path}`, { cache: 'no-store' });
+export async function get<T = any>(path: string, headers?: Record<string, string>): Promise<T> {
+  const r = await fetch(`${base()}/api/v1/public${path}`, { cache: 'no-store', headers });
   if (!r.ok) throw new Error(`API ${r.status}: ${path}`);
   return r.json();
 }
